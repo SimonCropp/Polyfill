@@ -7,7 +7,7 @@
     <PackageVersion Include="MarkdownSnippets.MsBuild" Version="30.0.1" />
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" Pinned="true" />
     <PackageVersion Include="TUnit" Version="1.90.2" />
-    <PackageVersion Include="ProjectDefaults" Version="1.0.191" />
+    <PackageVersion Include="ProjectDefaults" Version="1.0.192" />
     <PackageVersion Include="Microsoft.Bcl.Memory" Version="11.0.0" />
     <PackageVersion Include="ProjectFiles" Version="1.6.0" />
     <PackageVersion Include="System.Memory" Version="4.6.3" />
