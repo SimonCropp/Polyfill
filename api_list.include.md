@@ -910,6 +910,11 @@
  * `bool TryParse(string?, IFormatProvider?, float)` [reference](https://learn.microsoft.com/en-us/dotnet/api/system.single.tryparse?view=net-11.0#system-single-tryparse(system-string-system-iformatprovider-system-single@))
 
 
+#### Socket
+
+ * `int SendTo(ReadOnlySpan<byte>, SocketFlags, EndPoint)` [reference](https://learn.microsoft.com/en-us/dotnet/api/system.net.sockets.socket.sendto?view=net-11.0#system-net-sockets-socket-sendto(system-readonlyspan((system-byte))-system-net-sockets-socketflags-system-net-endpoint))
+
+
 #### SortedList<TKey, TValue>
 
  * `TKey GetKeyAtIndex<TKey, TValue>(int)` [reference](https://learn.microsoft.com/en-us/dotnet/api/system.collections.generic.sortedlist-2.getkeyatindex?view=net-11.0)
