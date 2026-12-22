@@ -1557,6 +1557,15 @@ class Consume
 #endif
 
 #if FeatureMemory
+    void Socket_SyncMethods()
+    {
+        using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+        ReadOnlySpan<byte> buffer = [1, 2, 3];
+        socket.SendTo(buffer, SocketFlags.None, new IPEndPoint(IPAddress.Loopback, 12345));
+    }
+#endif
+
+#if FeatureMemory
     void UdpClient_SyncMethods()
     {
         using var client = new UdpClient(0);

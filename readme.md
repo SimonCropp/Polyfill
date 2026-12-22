@@ -13,34 +13,34 @@ The package targets `netstandard2.0` and is designed to support the following ru
  * `uap10`
 
 
-**API count: 1300**<!-- include: apiCount. path: /apiCount.include.md -->
+**API count: 1301**<!-- include: apiCount. path: /apiCount.include.md -->
 
 ### Per Target Framework
 
 | Target | APIs |
 | -- | -- |
-| `net461` | 1133 |
-| `net462` | 1133 |
-| `net47` | 1133 |
-| `net471` | 1133 |
-| `net472` | 1129 |
-| `net48` | 1129 |
-| `net481` | 1129 |
-| `netstandard2.0` | 1131 |
-| `netstandard2.1` | 956 |
-| `netcoreapp2.0` | 1057 |
-| `netcoreapp2.1` | 970 |
-| `netcoreapp2.2` | 970 |
-| `netcoreapp3.0` | 952 |
-| `netcoreapp3.1` | 952 |
-| `net5.0` | 838 |
+| `net461` | 1134 |
+| `net462` | 1134 |
+| `net47` | 1134 |
+| `net471` | 1134 |
+| `net472` | 1130 |
+| `net48` | 1130 |
+| `net481` | 1130 |
+| `netstandard2.0` | 1132 |
+| `netstandard2.1` | 957 |
+| `netcoreapp2.0` | 1058 |
+| `netcoreapp2.1` | 971 |
+| `netcoreapp2.2` | 971 |
+| `netcoreapp3.0` | 953 |
+| `netcoreapp3.1` | 953 |
+| `net5.0` | 839 |
 | `net6.0` | 734 |
 | `net7.0` | 598 |
 | `net8.0` | 497 |
 | `net9.0` | 365 |
 | `net10.0` | 297 |
 | `net11.0` | 56 |
-| `uap10.0` | 1121 |
+| `uap10.0` | 1122 |
 <!-- endInclude -->
 
 
@@ -2083,6 +2083,7 @@ The class `Polyfill` includes the following extension methods:
  * `ValueTask ConnectAsync(EndPoint, CancellationToken)` [reference](https://learn.microsoft.com/en-us/dotnet/api/system.net.sockets.socket.connectasync?view=net-11.0#system-net-sockets-socket-connectasync(system-net-endpoint-system-threading-cancellationtoken))
  * `ValueTask DisconnectAsync(bool, CancellationToken)` [reference](https://learn.microsoft.com/en-us/dotnet/api/system.net.sockets.socket.disconnectasync?view=net-11.0#system-net-sockets-socket-disconnectasync(system-boolean-system-threading-cancellationtoken))
  * `ValueTask<SocketReceiveFromResult> ReceiveFromAsync(Memory<byte>, SocketFlags, EndPoint, CancellationToken)` [reference](https://learn.microsoft.com/en-us/dotnet/api/system.net.sockets.socket.receivefromasync?view=net-11.0#system-net-sockets-socket-receivefromasync(system-memory((system-byte))-system-net-sockets-socketflags-system-net-endpoint-system-threading-cancellationtoken))
+ * `int SendTo(ReadOnlySpan<byte>, SocketFlags, EndPoint)` [reference](https://learn.microsoft.com/en-us/dotnet/api/system.net.sockets.socket.sendto?view=net-11.0#system-net-sockets-socket-sendto(system-readonlyspan((system-byte))-system-net-sockets-socketflags-system-net-endpoint))
  * `ValueTask<int> SendToAsync(ReadOnlyMemory<byte>, SocketFlags, EndPoint, CancellationToken)` [reference](https://learn.microsoft.com/en-us/dotnet/api/system.net.sockets.socket.sendtoasync?view=net-11.0#system-net-sockets-socket-sendtoasync(system-readonlymemory((system-byte))-system-net-sockets-socketflags-system-net-endpoint-system-threading-cancellationtoken))
 
 
