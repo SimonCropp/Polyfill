@@ -1,6 +1,7 @@
 namespace Polyfills;
 
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Linq;
@@ -9,9 +10,16 @@ static partial class Polyfill
 {
 #if !NETCOREAPP2_1_OR_GREATER && !NETSTANDARD2_1_OR_GREATER
     //Link: https://learn.microsoft.com/en-us/dotnet/api/system.reflection.memberinfo.hassamemetadatadefinitionas?view=net-11.0
-    public static bool HasSameMetadataDefinitionAs(this MemberInfo target, MemberInfo other) =>
-        target.MetadataToken == other.MetadataToken &&
-        target.Module.Equals(other.Module);
+    public static bool HasSameMetadataDefinitionAs(this MemberInfo target, MemberInfo other)
+    {
+        if (other is null)
+        {
+            throw new ArgumentNullException(nameof(other));
+        }
+
+        return target.MetadataToken == other.MetadataToken &&
+               target.Module.Equals(other.Module);
+    }
 #endif
 
 #if NETFRAMEWORK || NETSTANDARD2_0 || NETCOREAPP2_0 || WINDOWS_UWP
@@ -28,49 +36,77 @@ static partial class Polyfill
         Type[] types,
         ParameterModifier[]? modifiers)
     {
-        var methods = target.GetMethods(bindingAttr);
-        if (genericParameterCount == 0)
+        if (name is null)
         {
-            foreach (var method in methods)
-            {
-                if (method.IsGenericMethod)
-                {
-                    continue;
-                }
-
-                if (IsMatch(method))
-                {
-                    return method;
-                }
-            }
+            throw new ArgumentNullException(nameof(name));
         }
-        else
+
+        if (genericParameterCount < 0)
         {
-            foreach (var method in methods)
+            throw new ArgumentOutOfRangeException(nameof(genericParameterCount));
+        }
+
+        if (types is null)
+        {
+            throw new ArgumentNullException(nameof(types));
+        }
+
+        foreach (var type in types)
+        {
+            if (type is null)
             {
-                if (!method.IsGenericMethod)
-                {
-                    continue;
-                }
-
-                var genericArguments = method.GetGenericArguments();
-                if (genericParameterCount != genericArguments.Length)
-                {
-                    continue;
-                }
-
-                if (IsMatch(method))
-                {
-                    return method;
-                }
+                throw new ArgumentNullException(nameof(types));
             }
         }
 
-        return null;
+        var comparison = StringComparison.Ordinal;
+        if ((bindingAttr & BindingFlags.IgnoreCase) != 0)
+        {
+            comparison = StringComparison.OrdinalIgnoreCase;
+        }
 
-        bool IsMatch(MethodInfo method) =>
-            name == method.Name &&
-            method.GetParameters().Select(_ => _.ParameterType).SequenceEqual(types);
+        // Narrow to the candidates by name, generic arity and parameter count,
+        // then let the binder pick the best match for the argument types.
+        var candidates = new List<MethodBase>();
+        foreach (var method in target.GetMethods(bindingAttr))
+        {
+            if (!string.Equals(name, method.Name, comparison))
+            {
+                continue;
+            }
+
+            var genericArgumentCount = 0;
+            if (method.IsGenericMethod)
+            {
+                genericArgumentCount = method.GetGenericArguments().Length;
+            }
+
+            if (genericParameterCount != genericArgumentCount)
+            {
+                continue;
+            }
+
+            if (method.GetParameters().Length != types.Length)
+            {
+                continue;
+            }
+
+            candidates.Add(method);
+        }
+
+        if (candidates.Count == 0)
+        {
+            return null;
+        }
+
+        if (types.Length == 0 &&
+            candidates.Count == 1)
+        {
+            return (MethodInfo) candidates[0];
+        }
+
+        binder ??= Type.DefaultBinder;
+        return binder.SelectMethod(bindingAttr, candidates.ToArray(), types, modifiers) as MethodInfo;
     }
 #endif
 
@@ -110,10 +146,19 @@ static partial class Polyfill
     /// Searches for the MemberInfo on the current Type that matches the specified MemberInfo.
     /// </summary>
     //Link: https://learn.microsoft.com/en-us/dotnet/api/system.type.getmemberwithsamemetadatadefinitionas?view=net-11.0
+    [UnconditionalSuppressMessage(
+        "ReflectionAnalysis",
+        "IL2070:UnrecognizedReflectionPattern",
+        Justification = "This is finding the MemberInfo with the same MetadataToken as specified MemberInfo. If the specified MemberInfo exists and wasn't trimmed, then the current Type's MemberInfo couldn't have been trimmed.")]
     public static MemberInfo GetMemberWithSameMetadataDefinitionAs(
         this Type type,
         MemberInfo member)
     {
+        if (member is null)
+        {
+            throw new ArgumentNullException(nameof(member));
+        }
+
         const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
         foreach (var info in type.GetMembers(all))
         {
@@ -123,7 +168,7 @@ static partial class Polyfill
             }
         }
 
-        throw new MissingMemberException(type.FullName, member.Name);
+        throw new ArgumentException($"A MemberInfo that matches '{member.Name}' could not be found.", nameof(member));
     }
 
 #endif

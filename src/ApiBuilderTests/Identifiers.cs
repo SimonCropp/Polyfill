@@ -36,7 +36,9 @@ public class Identifiers
         "FeatureValueTask",
         "FeatureValueTuple",
         "FeatureCompression",
-        "FeatureAsyncInterfaces"
+        "FeatureNumerics",
+        "FeatureAsyncInterfaces",
+        "FeatureUnsafe"
     ];
 
     static Identifiers() =>

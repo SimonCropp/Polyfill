@@ -1,4 +1,4 @@
-#if !NET8_0_OR_GREATER
+#if !NET7_0_OR_GREATER
 
 namespace Polyfills;
 
@@ -15,21 +15,14 @@ static partial class Polyfill
         /// </summary>
         //Link: https://learn.microsoft.com/en-us/dotnet/api/system.datetime.nanosecond?view=net-11.0
         public int Nanosecond =>
-            (int) (target.TicksComponent() % TicksPerMicrosecond) * 100;
+            (int) (target.Ticks % TicksPerMicrosecond) * 100;
 
         /// <summary>
         /// Gets the microsecond component of the time represented by the current <see cref="DateTime"/> object.
         /// </summary>
         //Link: https://learn.microsoft.com/en-us/dotnet/api/system.datetime.microsecond?view=net-11.0
         public int Microsecond =>
-            (int) (target.TicksComponent() % TicksPerMicrosecond) * 1000;
-
-        long TicksComponent()
-        {
-            var noSeconds = new DateTime(target.Year, target.Month, target.Day, target.Hour, target.Minute, 0, target.Kind);
-            var secondsPart = target - noSeconds;
-            return secondsPart.Ticks;
-        }
+            (int) (target.Ticks / TicksPerMicrosecond % 1000);
     }
 
 #endif
@@ -47,7 +40,7 @@ static partial class Polyfill
 
 #if FeatureMemory
 
-#if !NET8_0_OR_GREATER
+#if !NET7_0_OR_GREATER
         /// <summary>
         /// Tries to parse a span of characters into a value.
         /// </summary>
@@ -56,7 +49,7 @@ static partial class Polyfill
             DateTime.TryParse(s.ToString(), provider, DateTimeStyles.None, out result);
 #endif
 
-#if !(NETSTANDARD2_1 || NETSTANDARD2_1_OR_GREATER || NET5_0_OR_GREATER)
+#if !NETCOREAPP2_1_OR_GREATER && !NETSTANDARD2_1_OR_GREATER
         /// <summary>
         /// Tries to parse a span of characters into a value.
         /// </summary>
@@ -79,7 +72,7 @@ static partial class Polyfill
             DateTime.TryParseExact(s.ToString(), format, provider, style, out result);
 #endif
 
-#if !(NETCOREAPP2_1_OR_GREATER && NETSTANDARD2_1_OR_GREATER)
+#if !NETCOREAPP2_1_OR_GREATER && !NETSTANDARD2_1_OR_GREATER
         /// <summary>
         /// Tries to parse a span of characters into a value.
         /// </summary>

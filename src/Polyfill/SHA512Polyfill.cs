@@ -58,12 +58,8 @@ static partial class SHA512Polyfill
         /// Asynchronously computes the hash of a stream using the SHA-512 algorithm.
         /// </summary>
         //Link: https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.sha512.hashdataasync?view=net-11.0#system-security-cryptography-sha512-hashdataasync(system-io-stream-system-threading-cancellationtoken)
-        public static ValueTask<byte[]> HashDataAsync(Stream source, CancellationToken cancellationToken = default)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            using var hasher = SHA512.Create();
-            return new(hasher.ComputeHash(source));
-        }
+        public static ValueTask<byte[]> HashDataAsync(Stream source, CancellationToken cancellationToken = default) =>
+            new(Polyfill.HashStreamAsync(SHA512.Create(), source, cancellationToken));
 
 #endif
 
@@ -78,7 +74,7 @@ static partial class SHA512Polyfill
         public static byte[] HashData(ReadOnlySpan<byte> source)
         {
             using var hasher = SHA512.Create();
-            return hasher.ComputeHash(source.ToArray());
+            return Polyfill.HashSpan(hasher, source);
         }
 
         /// <summary>
@@ -88,17 +84,7 @@ static partial class SHA512Polyfill
         public static bool TryHashData(ReadOnlySpan<byte> source, Span<byte> destination, out int bytesWritten)
         {
             using var hasher = SHA512.Create();
-            var hash = hasher.ComputeHash(source.ToArray());
-
-            if (destination.Length < hash.Length)
-            {
-                bytesWritten = 0;
-                return false;
-            }
-
-            hash.CopyTo(destination);
-            bytesWritten = hash.Length;
-            return true;
+            return Polyfill.TryHashSpan(hasher, source, destination, out bytesWritten);
         }
 
         /// <summary>
@@ -107,9 +93,8 @@ static partial class SHA512Polyfill
         //Link: https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.sha512.hashdata?view=net-11.0#system-security-cryptography-sha512-hashdata(system-readonlyspan((system-byte))-system-span((system-byte)))
         public static int HashData(ReadOnlySpan<byte> source, Span<byte> destination)
         {
-            var hash = HashData(source);
-            hash.CopyTo(destination);
-            return hash.Length;
+            using var hasher = SHA512.Create();
+            return Polyfill.HashSpan(hasher, source, destination);
         }
 
 #endif
@@ -135,14 +120,8 @@ static partial class SHA512Polyfill
         /// Asynchronously computes the hash of a stream using the SHA-512 algorithm.
         /// </summary>
         //Link: https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.sha512.hashdataasync?view=net-11.0#system-security-cryptography-sha512-hashdataasync(system-io-stream-system-memory((system-byte))-system-threading-cancellationtoken)
-        public static ValueTask<int> HashDataAsync(Stream source, Memory<byte> destination, CancellationToken cancellationToken = default)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var hash = HashData(source);
-            hash.CopyTo(destination);
-            return new(hash.Length);
-
-        }
+        public static ValueTask<int> HashDataAsync(Stream source, Memory<byte> destination, CancellationToken cancellationToken = default) =>
+            new(Polyfill.HashStreamAsync(SHA512.Create(), source, destination, cancellationToken));
 
 #endif
 

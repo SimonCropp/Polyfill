@@ -1,28 +1,28 @@
-**API count: 922**
+**API count: 1301**
 
 ### Per Target Framework
 
 | Target | APIs |
 | -- | -- |
-| `net461` | 892 |
-| `net462` | 892 |
-| `net47` | 891 |
-| `net471` | 891 |
-| `net472` | 887 |
-| `net48` | 887 |
-| `net481` | 887 |
-| `netstandard2.0` | 890 |
-| `netstandard2.1` | 720 |
-| `netcoreapp2.0` | 813 |
-| `netcoreapp2.1` | 732 |
-| `netcoreapp2.2` | 732 |
-| `netcoreapp3.0` | 678 |
-| `netcoreapp3.1` | 677 |
-| `net5.0` | 551 |
-| `net6.0` | 460 |
-| `net7.0` | 312 |
-| `net8.0` | 196 |
-| `net9.0` | 127 |
-| `net10.0` | 75 |
-| `net11.0` | 57 |
-| `uap10.0` | 879 |
+| `net461` | 1134 |
+| `net462` | 1134 |
+| `net47` | 1134 |
+| `net471` | 1134 |
+| `net472` | 1130 |
+| `net48` | 1130 |
+| `net481` | 1130 |
+| `netstandard2.0` | 1132 |
+| `netstandard2.1` | 957 |
+| `netcoreapp2.0` | 1058 |
+| `netcoreapp2.1` | 971 |
+| `netcoreapp2.2` | 971 |
+| `netcoreapp3.0` | 953 |
+| `netcoreapp3.1` | 953 |
+| `net5.0` | 839 |
+| `net6.0` | 734 |
+| `net7.0` | 598 |
+| `net8.0` | 497 |
+| `net9.0` | 365 |
+| `net10.0` | 297 |
+| `net11.0` | 56 |
+| `uap10.0` | 1122 |

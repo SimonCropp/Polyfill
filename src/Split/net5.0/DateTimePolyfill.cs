@@ -11,18 +11,12 @@ static partial class Polyfill
 		/// Gets the nanosecond component of the time represented by the current <see cref="DateTime"/> object.
 		/// </summary>
 		public int Nanosecond =>
-			(int) (target.TicksComponent() % TicksPerMicrosecond) * 100;
+			(int) (target.Ticks % TicksPerMicrosecond) * 100;
 		/// <summary>
 		/// Gets the microsecond component of the time represented by the current <see cref="DateTime"/> object.
 		/// </summary>
 		public int Microsecond =>
-			(int) (target.TicksComponent() % TicksPerMicrosecond) * 1000;
-		long TicksComponent()
-		{
-			var noSeconds = new DateTime(target.Year, target.Month, target.Day, target.Hour, target.Minute, 0, target.Kind);
-			var secondsPart = target - noSeconds;
-			return secondsPart.Ticks;
-		}
+			(int) (target.Ticks / TicksPerMicrosecond % 1000);
 	}
 	extension(DateTime)
 	{
@@ -37,11 +31,6 @@ static partial class Polyfill
 		/// </summary>
 		public static bool TryParse(ReadOnlySpan<char> s, IFormatProvider? provider, out DateTime result) =>
 			DateTime.TryParse(s.ToString(), provider, DateTimeStyles.None, out result);
-		/// <summary>
-		/// Tries to parse a span of characters into a value.
-		/// </summary>
-		public static bool TryParseExact(ReadOnlySpan<char> s, ReadOnlySpan<char> format, IFormatProvider? provider, DateTimeStyles styles, out DateTime result) =>
-			DateTime.TryParseExact(s.ToString(), format.ToString(), provider, styles, out result);
 #endif
 	}
 }

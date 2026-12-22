@@ -3,6 +3,7 @@
 namespace Polyfills;
 
 using System;
+using System.Buffers;
 using System.Text;
 
 static partial class Polyfill
@@ -17,22 +18,47 @@ static partial class Polyfill
         Span<char> destination,
         int count)
     {
-        var destinationIndex = 0;
-        while (true)
+        if (count < 0)
         {
-            if (sourceIndex == target.Length)
-            {
-                break;
-            }
+            throw new ArgumentOutOfRangeException(nameof(count));
+        }
 
-            if (destinationIndex == count)
-            {
-                break;
-            }
+        if ((uint)sourceIndex > (uint)target.Length)
+        {
+            throw new ArgumentOutOfRangeException(nameof(sourceIndex));
+        }
 
-            destination[destinationIndex] = target[sourceIndex];
-            destinationIndex++;
-            sourceIndex++;
+        if (sourceIndex > target.Length - count)
+        {
+            throw new ArgumentException("The source StringBuilder does not contain enough characters from sourceIndex onward to satisfy count.");
+        }
+
+        if (count > destination.Length)
+        {
+            throw new ArgumentException("The destination span is too short to hold the requested characters.", nameof(destination));
+        }
+
+        if (count == 0)
+        {
+            return;
+        }
+
+        // The indexer walks the chunk list on every call, so copy in blocks through the array overload instead.
+        var buffer = ArrayPool<char>.Shared.Rent(Math.Min(count, 16384));
+        try
+        {
+            var copied = 0;
+            while (copied < count)
+            {
+                var length = Math.Min(count - copied, buffer.Length);
+                target.CopyTo(sourceIndex + copied, buffer, 0, length);
+                buffer.AsSpan(0, length).CopyTo(destination.Slice(copied));
+                copied += length;
+            }
+        }
+        finally
+        {
+            ArrayPool<char>.Shared.Return(buffer);
         }
     }
 }

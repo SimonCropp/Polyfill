@@ -165,6 +165,39 @@ partial class PolyfillTests
     }
 
     [Test]
+    public async Task ReadOnlySpan_Contains_NullElements()
+    {
+        ReadOnlySpan<string> span = new[] { null!, "a" };
+        var foundValue = span.Contains("a");
+        var foundNull = span.Contains(null!);
+        var foundMissing = span.Contains("b");
+        await Assert.That(foundValue).IsTrue();
+        await Assert.That(foundNull).IsTrue();
+        await Assert.That(foundMissing).IsFalse();
+    }
+
+    [Test]
+    public async Task Span_Contains_NullElements()
+    {
+        Span<string> span = new[] { null!, "a" };
+        var foundValue = span.Contains("a");
+        var foundNull = span.Contains(null!);
+        var foundMissing = span.Contains("b");
+        await Assert.That(foundValue).IsTrue();
+        await Assert.That(foundNull).IsTrue();
+        await Assert.That(foundMissing).IsFalse();
+    }
+
+    [Test]
+    public async Task Array_Contains_NullElements()
+    {
+        var array = new[] { null!, "a" };
+        await Assert.That(array.Contains("a")).IsTrue();
+        await Assert.That(array.Contains(null!)).IsTrue();
+        await Assert.That(array.Contains("b")).IsFalse();
+    }
+
+    [Test]
     public async Task Span_ZeroLengthContains()
     {
         var span = new Span<int>([]);
@@ -337,6 +370,30 @@ partial class PolyfillTests
         }
 
         return Task.CompletedTask;
+    }
+
+    [Test]
+    public async Task ReadOnlySpan_StartsWith_String_IsOrdinal()
+    {
+        // U+00AD (soft hyphen) is ignored by culture-sensitive comparisons
+        var ordinal = "­abc".AsSpan().StartsWith("a");
+        var culture = "­abc".AsSpan().StartsWith("a", StringComparison.InvariantCulture);
+        var match = "­abc".AsSpan().StartsWith("­a");
+        await Assert.That(ordinal).IsFalse();
+        await Assert.That(culture).IsTrue();
+        await Assert.That(match).IsTrue();
+    }
+
+    [Test]
+    public async Task ReadOnlySpan_EndsWith_String_IsOrdinal()
+    {
+        // U+00AD (soft hyphen) is ignored by culture-sensitive comparisons
+        var ordinal = "abc­".AsSpan().EndsWith("c");
+        var culture = "abc­".AsSpan().EndsWith("c", StringComparison.InvariantCulture);
+        var match = "abc­".AsSpan().EndsWith("c­");
+        await Assert.That(ordinal).IsFalse();
+        await Assert.That(culture).IsTrue();
+        await Assert.That(match).IsTrue();
     }
 
     [Test]
@@ -527,5 +584,28 @@ partial class PolyfillTests
     {
         var builder = new StringBuilder("value");
         await Assert.That(builder.Equals("value".AsSpan())).IsTrue();
+        await Assert.That(builder.Equals("other".AsSpan())).IsFalse();
+        await Assert.That(builder.Equals("val".AsSpan())).IsFalse();
+        await Assert.That(builder.Equals("values".AsSpan())).IsFalse();
+        await Assert.That(builder.Equals("".AsSpan())).IsFalse();
+        await Assert.That(new StringBuilder().Equals("".AsSpan())).IsTrue();
+    }
+
+    [Test]
+    public async Task StringEqualsSpanMultipleChunks()
+    {
+        // A small initial capacity followed by appends past it forces the
+        // StringBuilder to span multiple chunks, exercising the chunk-walking path.
+        var builder = new StringBuilder("a", 1);
+        builder.Append("bb");
+        builder.Append("ccc");
+
+        await Assert.That(builder.Equals("abbccc".AsSpan())).IsTrue();
+        // mismatch in the first chunk
+        await Assert.That(builder.Equals("xbbccc".AsSpan())).IsFalse();
+        // mismatch in a later chunk, after the span has advanced across a chunk boundary
+        await Assert.That(builder.Equals("abbcxc".AsSpan())).IsFalse();
+        // matching prefix but wrong length
+        await Assert.That(builder.Equals("abbcc".AsSpan())).IsFalse();
     }
 }

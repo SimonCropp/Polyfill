@@ -2,8 +2,12 @@
 #pragma warning disable
 namespace Polyfills;
 using System;
+#if FeatureMemory
+using System.Buffers;
+#endif
 using System.IO;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
@@ -31,8 +35,9 @@ static partial class Polyfill
 		/// </summary>
 		public static async Task AppendAllBytesAsync(string path, byte[] bytes, CancellationToken cancellationToken = default)
 		{
+			cancellationToken.ThrowIfCancellationRequested();
 			using var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.None);
-			await stream.WriteAsync(bytes, 0, bytes.Length, cancellationToken);
+			await stream.WriteAsync(bytes, 0, bytes.Length, cancellationToken).ConfigureAwait(false);
 		}
 #if FeatureMemory
 		/// <summary>
@@ -62,16 +67,23 @@ static partial class Polyfill
 		public static void AppendAllBytes(string path, ReadOnlySpan<byte> bytes)
 		{
 			using var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.None);
-			stream.Write(bytes.ToArray(), 0, bytes.Length);
+			stream.Write(bytes);
 		}
 		/// <summary>
 		/// Asynchronously creates a new file, writes the specified byte array to the file, and then closes the file. If the target file already exists, it is truncated and overwritten.
 		/// </summary>
 		public static async Task WriteAllBytesAsync(string path, ReadOnlyMemory<byte> bytes, CancellationToken cancellationToken = default)
 		{
+			cancellationToken.ThrowIfCancellationRequested();
 			using var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize: 4096, useAsync: true);
-			await stream.WriteAsync(bytes.ToArray(), 0, bytes.Length, cancellationToken);
+			await WriteMemoryAsync(stream, bytes, cancellationToken).ConfigureAwait(false);
 		}
+		/// <summary>
+		/// Creates a new file, writes the specified byte array to the file, and then closes the file.
+		/// If the target file already exists, it is truncated and overwritten.
+		/// </summary>
+		public static void WriteAllBytes(string path, ReadOnlySpan<byte> bytes) =>
+			File.WriteAllBytes(path, bytes.ToArray());
 		/// <summary>
 		/// Creates a new file, writes the specified string to the file, and then closes the file.
 		/// If the target file already exists, it is truncated and overwritten.
@@ -88,20 +100,22 @@ static partial class Polyfill
 		/// Asynchronously appends the specified byte array to the end of the file at the given path.
 		/// If the file doesn't exist, this method creates a new file. If the operation is canceled, the task will return in a canceled state.
 		/// </summary>
-		public static Task AppendAllBytesAsync(string path, ReadOnlyMemory<byte> bytes, CancellationToken cancellationToken = default) =>
-			AppendAllBytesAsync(path, bytes.ToArray(), cancellationToken);
+		public static async Task AppendAllBytesAsync(string path, ReadOnlyMemory<byte> bytes, CancellationToken cancellationToken = default)
+		{
+			cancellationToken.ThrowIfCancellationRequested();
+			using var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.None, bufferSize: 4096, useAsync: true);
+			await WriteMemoryAsync(stream, bytes, cancellationToken).ConfigureAwait(false);
+		}
+		static Task WriteMemoryAsync(FileStream stream, ReadOnlyMemory<byte> bytes, CancellationToken cancellationToken)
+		{
+			return stream.WriteAsync(bytes, cancellationToken).AsTask();
+		}
 #endif
 		/// <summary>
 		/// Moves a specified file to a new location, providing the options to specify a new file name and to replace the destination file if it already exists.
 		/// </summary>
 		public static void Move(string sourceFileName, string destFileName, bool overwrite)
 		{
-			sourceFileName = Path.GetFullPath(sourceFileName);
-			destFileName = Path.GetFullPath(destFileName);
-			if (sourceFileName == destFileName)
-			{
-				return;
-			}
 			File.Move(sourceFileName, destFileName, overwrite: overwrite);
 		}
 	}
@@ -121,7 +135,6 @@ static partial class Polyfill
 			return new FileInfo(path);
 		}
 	}
-#if !NET12_0_OR_GREATER
 	extension(File)
 	{
 		/// <summary>
@@ -181,5 +194,4 @@ static partial class Polyfill
 		[DllImport("libc", SetLastError = true)]
 		static extern int link(string oldpath, string newpath);
 	}
-#endif
 }

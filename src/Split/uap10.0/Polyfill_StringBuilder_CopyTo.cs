@@ -3,6 +3,7 @@
 #if FeatureMemory
 namespace Polyfills;
 using System;
+using System.Buffers;
 using System.Text;
 static partial class Polyfill
 {
@@ -15,20 +16,41 @@ static partial class Polyfill
 		Span<char> destination,
 		int count)
 	{
-		var destinationIndex = 0;
-		while (true)
+		if (count < 0)
 		{
-			if (sourceIndex == target.Length)
+			throw new ArgumentOutOfRangeException(nameof(count));
+		}
+		if ((uint)sourceIndex > (uint)target.Length)
+		{
+			throw new ArgumentOutOfRangeException(nameof(sourceIndex));
+		}
+		if (sourceIndex > target.Length - count)
+		{
+			throw new ArgumentException("The source StringBuilder does not contain enough characters from sourceIndex onward to satisfy count.");
+		}
+		if (count > destination.Length)
+		{
+			throw new ArgumentException("The destination span is too short to hold the requested characters.", nameof(destination));
+		}
+		if (count == 0)
+		{
+			return;
+		}
+		var buffer = ArrayPool<char>.Shared.Rent(Math.Min(count, 16384));
+		try
+		{
+			var copied = 0;
+			while (copied < count)
 			{
-				break;
+				var length = Math.Min(count - copied, buffer.Length);
+				target.CopyTo(sourceIndex + copied, buffer, 0, length);
+				buffer.AsSpan(0, length).CopyTo(destination.Slice(copied));
+				copied += length;
 			}
-			if (destinationIndex == count)
-			{
-				break;
-			}
-			destination[destinationIndex] = target[sourceIndex];
-			destinationIndex++;
-			sourceIndex++;
+		}
+		finally
+		{
+			ArrayPool<char>.Shared.Return(buffer);
 		}
 	}
 }

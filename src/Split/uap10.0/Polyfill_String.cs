@@ -3,8 +3,6 @@
 namespace Polyfills;
 using System;
 using System.Text;
-using System.IO;
-using System.Runtime.CompilerServices;
 static partial class Polyfill
 {
 #if FeatureMemory
@@ -35,21 +33,6 @@ static partial class Polyfill
 			StringComparison.OrdinalIgnoreCase => StringComparer.OrdinalIgnoreCase,
 			_ => throw new ArgumentOutOfRangeException(nameof(comparison), comparison, null)
 		};
-	/// <summary>
-	/// Returns a value indicating whether a specified character occurs within this string, using the specified comparison rules.
-	/// </summary>
-	public static bool Contains(this string target, char value, StringComparison comparisonType) =>
-		target.IndexOf(value, comparisonType) >= 0;
-	/// <summary>
-	/// Reports the zero-based index of the first occurrence of the specified Unicode character in this string. A parameter specifies the type of search to use for the specified character.
-	/// </summary>
-	public static int IndexOf(this string target, char value, StringComparison comparisonType) =>
-		target.IndexOf(value.ToString(), comparisonType);
-	/// <summary>
-	/// Returns a value indicating whether a specified string occurs within this string, using the specified comparison rules.
-	/// </summary>
-	public static bool Contains(this string target, string value, StringComparison comparisonType) =>
-		target.IndexOf(value, comparisonType) >= 0;
 	/// <summary>
 	/// Determines whether this string instance starts with the specified character.
 	/// </summary>
@@ -101,6 +84,21 @@ static partial class Polyfill
 	public static bool Contains(this string target, char value) =>
 		target.IndexOf(value) >= 0;
 	/// <summary>
+	/// Returns a value indicating whether a specified character occurs within this string, using the specified comparison rules.
+	/// </summary>
+	public static bool Contains(this string target, char value, StringComparison comparisonType) =>
+		target.IndexOf(value, comparisonType) >= 0;
+	/// <summary>
+	/// Reports the zero-based index of the first occurrence of the specified Unicode character in this string. A parameter specifies the type of search to use for the specified character.
+	/// </summary>
+	public static int IndexOf(this string target, char value, StringComparison comparisonType) =>
+		target.IndexOf(value.ToString(), comparisonType);
+	/// <summary>
+	/// Returns a value indicating whether a specified string occurs within this string, using the specified comparison rules.
+	/// </summary>
+	public static bool Contains(this string target, string value, StringComparison comparisonType) =>
+		target.IndexOf(value, comparisonType) >= 0;
+	/// <summary>
 	/// Determines whether this string instance starts with the specified character when compared using the specified comparison option.
 	/// </summary>
 	public static bool StartsWith(this string target, char value, StringComparison comparisonType) =>
@@ -147,26 +145,96 @@ static partial class Polyfill
 	/// <summary>
 	/// Replaces all newline sequences in the current string with <paramref name="replacementText"/>.
 	/// </summary>
-	[MethodImpl(MethodImplOptions.AggressiveInlining)]
 	public static string ReplaceLineEndings(this string target, string replacementText)
 	{
+		var index = IndexOfNewlineChar(target, 0, out var stride);
+		if (index < 0)
+		{
+			return target;
+		}
 		var builder = new StringBuilder(target.Length);
-		using var reader = new StringReader(target);
+		var position = 0;
 		while (true)
 		{
-			var line = reader.ReadLine();
-			if (line == null)
+			builder.Append(target, position, index - position);
+			builder.Append(replacementText);
+			position = index + stride;
+			index = IndexOfNewlineChar(target, position, out stride);
+			if (index < 0)
 			{
 				break;
 			}
-			builder.Append(line);
-			builder.Append(replacementText);
 		}
-		return builder.ToString(0, builder.Length - replacementText.Length);
+		builder.Append(target, position, target.Length - position);
+		return builder.ToString();
+	}
+	static int IndexOfNewlineChar(string text, int startIndex, out int stride)
+	{
+		stride = 0;
+		for (var index = startIndex; index < text.Length; index++)
+		{
+			switch (text[index])
+			{
+				case '\r':
+					stride = index + 1 < text.Length && text[index + 1] == '\n' ? 2 : 1;
+					return index;
+				case '\n':
+				case '\f':
+				case '\u0085':
+				case '\u2028':
+				case '\u2029':
+					stride = 1;
+					return index;
+			}
+		}
+		return -1;
 	}
 	/// <summary>
 	/// Replaces all newline sequences in the current string with <see cref="Environment.NewLine"/>.
 	/// </summary>
 	public static string ReplaceLineEndings(this string target) =>
 		ReplaceLineEndings(target, Environment.NewLine);
+	/// <summary>
+	/// Returns a copy of this string converted to lowercase using ordinal casing rules.
+	/// </summary>
+	public static string ToLowerOrdinal(this string target)
+	{
+		if (IsAsciiString(target))
+		{
+			return target.ToLowerInvariant();
+		}
+		return ToOrdinalCase(target, toUpper: false);
+	}
+	/// <summary>
+	/// Returns a copy of this string converted to uppercase using ordinal casing rules.
+	/// </summary>
+	public static string ToUpperOrdinal(this string target)
+	{
+		if (IsAsciiString(target))
+		{
+			return target.ToUpperInvariant();
+		}
+		return ToOrdinalCase(target, toUpper: true);
+	}
+	static bool IsAsciiString(string value)
+	{
+		foreach (var current in value)
+		{
+			if (current > '\u007F')
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+	static string ToOrdinalCase(string target, bool toUpper)
+	{
+		if (target.Length == 0)
+		{
+			return target;
+		}
+		var chars = target.ToCharArray();
+		ToOrdinalCase(chars, toUpper);
+		return new(chars);
+	}
 }

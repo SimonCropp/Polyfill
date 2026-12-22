@@ -1,6 +1,6 @@
 #nullable enable
 
-#if !NET8_0_OR_GREATER
+#if !NET11_0_OR_GREATER
 
 namespace Polyfills;
 
@@ -13,6 +13,7 @@ static partial class Polyfill
 {
     extension(Byte)
     {
+#if !NET8_0_OR_GREATER
 #if !NET7_0_OR_GREATER
 
         /// <summary>
@@ -33,7 +34,11 @@ static partial class Polyfill
         /// </summary>
         //Link: https://learn.microsoft.com/en-us/dotnet/api/system.byte.tryparse?view=net-11.0#system-byte-tryparse(system-readonlyspan((system-char))-system-iformatprovider-system-byte@)
         public static bool TryParse(ReadOnlySpan<char> s, IFormatProvider? provider, out byte result) =>
+#if NETCOREAPP2_1_OR_GREATER || NETSTANDARD2_1_OR_GREATER
+            byte.TryParse(s, NumberStyles.Integer, provider, out result);
+#else
             byte.TryParse(s.ToString(), NumberStyles.Integer, provider, out result);
+#endif
 
 #endif
 
@@ -80,6 +85,14 @@ static partial class Polyfill
 
 #endif
 #endif
+#endif
+
+        /// <summary>
+        /// Computes the base-10 logarithm of a value.
+        /// </summary>
+        //Link: https://learn.microsoft.com/en-us/dotnet/api/system.byte.log10?view=net-11.0
+        public static byte Log10(byte value) =>
+            (byte) Log10Core(value);
     }
 }
 #endif

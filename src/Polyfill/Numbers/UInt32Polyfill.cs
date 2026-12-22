@@ -1,4 +1,4 @@
-#if !NET8_0_OR_GREATER
+#if !NET11_0_OR_GREATER
 
 namespace Polyfills;
 
@@ -11,6 +11,7 @@ static partial class Polyfill
 {
     extension(uint)
     {
+#if !NET8_0_OR_GREATER
 #if !NET7_0_OR_GREATER
 
         /// <summary>
@@ -74,11 +75,35 @@ static partial class Polyfill
         /// </summary>
         //Link: https://learn.microsoft.com/en-us/dotnet/api/system.uint32.tryparse?view=net-11.0#system-uint32-tryparse(system-readonlyspan((system-char))-system-iformatprovider-system-uint32@)
         public static bool TryParse(ReadOnlySpan<char> s, IFormatProvider? provider, out uint result) =>
+#if NETCOREAPP2_1_OR_GREATER || NETSTANDARD2_1_OR_GREATER
+            uint.TryParse(s, NumberStyles.Integer, provider, out result);
+#else
             uint.TryParse(s.ToString(), NumberStyles.Integer, provider, out result);
-
 #endif
 
 #endif
+
+#endif
+#endif
+
+#if !NET9_0_OR_GREATER
+
+        /// <summary>
+        /// Produces the full product of two unsigned 32-bit numbers.
+        /// </summary>
+        //Link: https://learn.microsoft.com/en-us/dotnet/api/system.uint32.bigmul?view=net-11.0
+        //Note: The identical Math.BigMul overload is not polyfilled, since C# emits both static extension members onto the same class and they would collide.
+        public static ulong BigMul(uint left, uint right) =>
+            (ulong) left * right;
+
+#endif
+
+        /// <summary>
+        /// Computes the base-10 logarithm of a value.
+        /// </summary>
+        //Link: https://learn.microsoft.com/en-us/dotnet/api/system.uint32.log10?view=net-11.0
+        public static uint Log10(uint value) =>
+            (uint) Log10Core(value);
     }
 }
 #endif

@@ -3,18 +3,42 @@
 #if FeatureMemory
 namespace Polyfills;
 using System;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Text;
-static partial class Polyfill
+[ExcludeFromCodeCoverage]
+[DebuggerNonUserCode]
+#if PolyUseEmbeddedAttribute
+[global::Microsoft.CodeAnalysis.EmbeddedAttribute]
+#endif
+#if PolyPublic
+public
+#endif
+static class IPAddressPolyfill
 {
 	extension(IPAddress)
 	{
+		/// <summary>
+		/// Parses a span of UTF-8 characters into a value.
+		/// </summary>
+		public static IPAddress Parse(ReadOnlySpan<byte> utf8Text) =>
+			IPAddress.Parse(Encoding.UTF8.GetString(utf8Text));
 		/// <summary>
 		/// Tries to parse a span of UTF-8 characters into a value.
 		/// </summary>
 		public static bool TryParse(ReadOnlySpan<byte> utf8Text, [NotNullWhen(true)] out IPAddress? result) =>
 			IPAddress.TryParse(Encoding.UTF8.GetString(utf8Text), out result);
+		/// <summary>
+		/// Determines whether the specified character span represents a valid IP address.
+		/// </summary>
+		public static bool IsValid(ReadOnlySpan<char> ipSpan) =>
+			IPAddress.TryParse(ipSpan.ToString(), out _);
+		/// <summary>
+		/// Determines whether the specified UTF-8 span represents a valid IP address.
+		/// </summary>
+		public static bool IsValidUtf8(ReadOnlySpan<byte> utf8Text) =>
+			IPAddress.TryParse(Encoding.UTF8.GetString(utf8Text), out _);
 	}
 }
 #endif

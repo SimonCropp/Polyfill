@@ -30,19 +30,19 @@ static partial class Polyfill
 			var j = 0;
 			while (i + 1 < source.Length)
 			{
-				var hi = GetHexVal(source[i]);
-				var lo = GetHexVal(source[i + 1]);
-				if (hi < 0 || lo < 0)
-				{
-					charsConsumed = i;
-					bytesWritten = j;
-					return OperationStatus.InvalidData;
-				}
 				if (j >= destination.Length)
 				{
 					charsConsumed = i;
 					bytesWritten = j;
 					return OperationStatus.DestinationTooSmall;
+				}
+				var hi = GetHexVal(source[i]);
+				var lo = GetHexVal(source[i + 1]);
+				if (hi < 0 || lo < 0)
+				{
+					charsConsumed = lo < 0 ? i + 1 : i;
+					bytesWritten = j;
+					return OperationStatus.InvalidData;
 				}
 				destination[j++] = (byte)((hi << 4) | lo);
 				i += 2;
@@ -89,19 +89,19 @@ static partial class Polyfill
 			var j = 0;
 			while (i + 1 < utf8Source.Length)
 			{
-				var hi = GetHexVal((char)utf8Source[i]);
-				var lo = GetHexVal((char)utf8Source[i + 1]);
-				if (hi < 0 || lo < 0)
-				{
-					bytesConsumed = i;
-					bytesWritten = j;
-					return OperationStatus.InvalidData;
-				}
 				if (j >= destination.Length)
 				{
 					bytesConsumed = i;
 					bytesWritten = j;
 					return OperationStatus.DestinationTooSmall;
+				}
+				var hi = GetHexVal((char)utf8Source[i]);
+				var lo = GetHexVal((char)utf8Source[i + 1]);
+				if (hi < 0 || lo < 0)
+				{
+					bytesConsumed = lo < 0 ? i + 1 : i;
+					bytesWritten = j;
+					return OperationStatus.InvalidData;
 				}
 				destination[j++] = (byte)((hi << 4) | lo);
 				i += 2;
@@ -120,7 +120,7 @@ static partial class Polyfill
 		/// Converts a span of 8-bit unsigned integers to its equivalent string representation that is encoded with lowercase hex characters.
 		/// </summary>
 		public static string ToHexStringLower(ReadOnlySpan<byte> bytes) =>
-			Polyfill.ToHexStringLower(bytes.ToArray());
+			ToHexStringCore(bytes, "0123456789abcdef");
 		/// <summary>
 		/// Converts a span of 8-bit unsigned integers to its equivalent span representation that is encoded with uppercase hex characters.
 		/// </summary>
@@ -201,6 +201,18 @@ static partial class Polyfill
 				destination[index++] = hexAlphabet[b & 0xF];
 			}
 		}
+		static string ToHexStringCore(ReadOnlySpan<byte> bytes, string hexAlphabet)
+		{
+			var chars = new char[bytes.Length * 2];
+			var charIndex = 0;
+			for (var i = 0; i < bytes.Length; i++)
+			{
+				var b = bytes[i];
+				chars[charIndex++] = hexAlphabet[b >> 4];
+				chars[charIndex++] = hexAlphabet[b & 0xF];
+			}
+			return new(chars);
+		}
 		static void WriteHexBytes(ReadOnlySpan<byte> source, Span<byte> destination, string hexAlphabet)
 		{
 			var index = 0;
@@ -230,7 +242,7 @@ static partial class Polyfill
 				chars[charIndex++] = hexAlphabet[b >> 4];
 				chars[charIndex++] = hexAlphabet[b & 0xF];
 			}
-			return new string(chars);
+			return new(chars);
 		}
 	}
 }

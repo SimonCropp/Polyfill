@@ -2,51 +2,51 @@
 
 |                | Empty Assembly | With Polyfill | Diff      | Ensure    | ArgumentExceptions | StringInterpolation | Nullability |
 |----------------|----------------|---------------|-----------|-----------|--------------------|---------------------|-------------|
-| netstandard2.0 |          8.0KB |       296.0KB |  +288.0KB |    +8.5KB |             +6.5KB |              +9.0KB |     +13.5KB |
-| netstandard2.1 |          8.5KB |       247.5KB |  +239.0KB |    +9.5KB |             +7.0KB |              +9.5KB |     +14.0KB |
-| net461         |          8.5KB |       293.0KB |  +284.5KB |    +9.0KB |             +6.5KB |              +9.0KB |     +14.0KB |
-| net462         |          7.0KB |       297.0KB |  +290.0KB |    +8.5KB |             +6.5KB |              +9.0KB |     +13.5KB |
-| net47          |          7.0KB |       296.5KB |  +289.5KB |    +9.0KB |             +6.5KB |              +9.0KB |     +14.0KB |
-| net471         |          8.5KB |       296.5KB |  +288.0KB |    +9.0KB |             +6.5KB |              +9.0KB |     +14.0KB |
-| net472         |          8.5KB |       295.0KB |  +286.5KB |    +9.0KB |             +6.5KB |              +9.0KB |     +14.0KB |
-| net48          |          8.5KB |       295.0KB |  +286.5KB |    +9.0KB |             +6.5KB |              +9.0KB |     +14.0KB |
-| net481         |          8.5KB |       295.0KB |  +286.5KB |    +9.0KB |             +6.5KB |              +9.0KB |     +14.0KB |
-| netcoreapp2.0  |          9.0KB |       271.5KB |  +262.5KB |    +9.0KB |             +6.5KB |              +9.0KB |     +13.5KB |
-| netcoreapp2.1  |          9.0KB |       250.5KB |  +241.5KB |    +9.0KB |             +7.0KB |              +9.5KB |     +14.0KB |
-| netcoreapp2.2  |          9.0KB |       250.5KB |  +241.5KB |    +9.0KB |             +7.0KB |              +9.5KB |     +14.0KB |
-| netcoreapp3.0  |          9.5KB |       241.5KB |  +232.0KB |    +9.0KB |             +6.5KB |              +9.5KB |     +14.0KB |
-| netcoreapp3.1  |          9.5KB |       240.0KB |  +230.5KB |    +9.0KB |             +6.5KB |              +9.0KB |     +14.0KB |
-| net5.0         |          9.5KB |       204.5KB |  +195.0KB |    +9.0KB |             +6.5KB |              +9.0KB |     +14.0KB |
-| net6.0         |         10.0KB |       149.0KB |  +139.0KB |    +9.5KB |             +7.0KB |           +512bytes |      +3.5KB |
-| net7.0         |         10.0KB |       114.5KB |  +104.5KB |    +9.0KB |             +5.5KB |           +512bytes |      +3.5KB |
-| net8.0         |          9.5KB |        89.0KB |   +79.5KB |    +8.5KB |          +512bytes |           +512bytes |      +3.5KB |
-| net9.0         |          9.5KB |        47.0KB |   +37.5KB |    +9.0KB |                    |           +512bytes |      +3.5KB |
-| net10.0        |         10.0KB |        23.5KB |   +13.5KB |    +9.0KB |                    |           +512bytes |      +3.5KB |
-| net11.0        |         10.0KB |        18.5KB |    +8.5KB |    +9.0KB |                    |           +512bytes |      +3.5KB |
+| netstandard2.0 |          8.0KB |       433.5KB |  +425.5KB |    +9.0KB |             +6.5KB |              +9.5KB |     +14.5KB |
+| netstandard2.1 |          8.5KB |       376.0KB |  +367.5KB |    +8.5KB |             +6.0KB |              +8.5KB |     +13.5KB |
+| net461         |          8.5KB |       431.5KB |  +423.0KB |    +9.0KB |             +7.0KB |              +9.5KB |     +14.5KB |
+| net462         |          7.0KB |       435.0KB |  +428.0KB |    +9.0KB |             +7.0KB |              +9.5KB |     +14.5KB |
+| net47          |          7.0KB |       435.0KB |  +428.0KB |    +9.0KB |             +6.5KB |              +9.5KB |     +14.5KB |
+| net471         |          8.5KB |       435.0KB |  +426.5KB |    +9.0KB |             +7.0KB |              +9.5KB |     +14.5KB |
+| net472         |          8.5KB |       433.0KB |  +424.5KB |    +9.0KB |             +6.5KB |              +9.5KB |     +14.0KB |
+| net48          |          8.5KB |       433.0KB |  +424.5KB |    +9.0KB |             +6.5KB |              +9.5KB |     +14.0KB |
+| net481         |          8.5KB |       433.0KB |  +424.5KB |    +9.0KB |             +6.5KB |              +9.5KB |     +14.5KB |
+| netcoreapp2.0  |          9.0KB |       409.5KB |  +400.5KB |    +9.0KB |             +6.5KB |              +9.5KB |     +14.5KB |
+| netcoreapp2.1  |          9.0KB |       384.5KB |  +375.5KB |    +8.5KB |             +6.5KB |              +9.5KB |     +14.5KB |
+| netcoreapp2.2  |          9.0KB |       384.5KB |  +375.5KB |    +8.5KB |             +6.5KB |              +9.5KB |     +14.5KB |
+| netcoreapp3.0  |          9.5KB |       377.0KB |  +367.5KB |    +8.5KB |             +6.5KB |              +9.0KB |     +13.5KB |
+| netcoreapp3.1  |          9.5KB |       377.0KB |  +367.5KB |    +8.5KB |             +6.5KB |              +9.0KB |     +13.5KB |
+| net5.0         |          9.5KB |       340.5KB |  +331.0KB |    +8.5KB |             +6.5KB |              +9.0KB |     +13.5KB |
+| net6.0         |         10.0KB |       278.0KB |  +268.0KB |    +9.5KB |             +7.0KB |              +1.0KB |      +3.5KB |
+| net7.0         |         10.0KB |       254.5KB |  +244.5KB |    +9.0KB |             +5.5KB |           +512bytes |      +3.5KB |
+| net8.0         |          9.5KB |       236.0KB |  +226.5KB |    +8.5KB |                    |           +512bytes |      +3.0KB |
+| net9.0         |          9.5KB |       157.0KB |  +147.5KB |    +8.5KB |                    |           +512bytes |      +3.5KB |
+| net10.0        |         10.0KB |       131.0KB |  +121.0KB |    +8.5KB |                    |              +1.0KB |      +3.5KB |
+| net11.0        |         10.0KB |        18.0KB |    +8.0KB |    +9.0KB |                    |           +512bytes |      +3.5KB |
 
 
 ### Assembly Sizes with EmbedUntrackedSources
 
 |                | Empty Assembly | With Polyfill | Diff      | Ensure    | ArgumentExceptions | StringInterpolation | Nullability |
 |----------------|----------------|---------------|-----------|-----------|--------------------|---------------------|-------------|
-| netstandard2.0 |          8.0KB |       432.0KB |  +424.0KB |   +16.2KB |             +8.2KB |             +13.9KB |     +18.9KB |
-| netstandard2.1 |          8.5KB |       358.0KB |  +349.5KB |   +17.2KB |             +8.7KB |             +14.4KB |     +19.4KB |
-| net461         |          8.5KB |       429.4KB |  +420.9KB |   +16.7KB |             +8.2KB |             +13.9KB |     +19.4KB |
-| net462         |          7.0KB |       433.4KB |  +426.4KB |   +16.2KB |             +8.2KB |             +13.9KB |     +18.9KB |
-| net47          |          7.0KB |       432.7KB |  +425.7KB |   +16.7KB |             +8.2KB |             +13.9KB |     +19.4KB |
-| net471         |          8.5KB |       432.7KB |  +424.2KB |   +16.7KB |             +8.2KB |             +13.9KB |     +19.4KB |
-| net472         |          8.5KB |       430.1KB |  +421.6KB |   +16.7KB |             +8.2KB |             +13.9KB |     +19.4KB |
-| net48          |          8.5KB |       430.1KB |  +421.6KB |   +16.7KB |             +8.2KB |             +13.9KB |     +19.4KB |
-| net481         |          8.5KB |       430.1KB |  +421.6KB |   +16.7KB |             +8.2KB |             +13.9KB |     +19.4KB |
-| netcoreapp2.0  |          9.0KB |       397.4KB |  +388.4KB |   +16.7KB |             +8.2KB |             +13.9KB |     +18.9KB |
-| netcoreapp2.1  |          9.0KB |       365.2KB |  +356.2KB |   +16.7KB |             +8.7KB |             +14.4KB |     +19.4KB |
-| netcoreapp2.2  |          9.0KB |       365.2KB |  +356.2KB |   +16.7KB |             +8.7KB |             +14.4KB |     +19.4KB |
-| netcoreapp3.0  |          9.5KB |       346.9KB |  +337.4KB |   +16.7KB |             +8.2KB |             +14.4KB |     +19.4KB |
-| netcoreapp3.1  |          9.5KB |       345.4KB |  +335.9KB |   +16.7KB |             +8.2KB |             +13.9KB |     +19.4KB |
-| net5.0         |          9.5KB |       292.3KB |  +282.8KB |   +16.7KB |             +8.2KB |             +13.9KB |     +19.4KB |
-| net6.0         |         10.0KB |       219.4KB |  +209.4KB |   +17.2KB |             +8.7KB |              +1.1KB |      +4.2KB |
-| net7.0         |         10.0KB |       166.1KB |  +156.1KB |   +16.6KB |             +6.9KB |              +1.1KB |      +4.2KB |
-| net8.0         |          9.5KB |       126.8KB |  +117.3KB |   +16.0KB |          +811bytes |              +1.1KB |      +4.2KB |
-| net9.0         |          9.5KB |        67.8KB |   +58.3KB |   +16.5KB |                    |              +1.1KB |      +4.2KB |
-| net10.0        |         10.0KB |        35.8KB |   +25.8KB |   +16.5KB |                    |              +1.1KB |      +4.2KB |
-| net11.0        |         10.0KB |        27.4KB |   +17.4KB |   +16.5KB |                    |              +1.1KB |      +4.2KB |
+| netstandard2.0 |          8.0KB |       633.1KB |  +625.1KB |   +16.6KB |             +8.2KB |             +14.4KB |     +19.9KB |
+| netstandard2.1 |          8.5KB |       542.0KB |  +533.5KB |   +16.1KB |             +7.7KB |             +13.4KB |     +18.9KB |
+| net461         |          8.5KB |       631.8KB |  +623.3KB |   +16.6KB |             +8.7KB |             +14.4KB |     +19.9KB |
+| net462         |          7.0KB |       635.3KB |  +628.3KB |   +16.6KB |             +8.7KB |             +14.4KB |     +19.9KB |
+| net47          |          7.0KB |       635.3KB |  +628.3KB |   +16.6KB |             +8.2KB |             +14.4KB |     +19.9KB |
+| net471         |          8.5KB |       635.4KB |  +626.9KB |   +16.6KB |             +8.7KB |             +14.4KB |     +19.9KB |
+| net472         |          8.5KB |       632.0KB |  +623.5KB |   +16.6KB |             +8.2KB |             +14.4KB |     +19.4KB |
+| net48          |          8.5KB |       632.0KB |  +623.5KB |   +16.6KB |             +8.2KB |             +14.4KB |     +19.4KB |
+| net481         |          8.5KB |       632.0KB |  +623.5KB |   +16.6KB |             +8.2KB |             +14.4KB |     +19.9KB |
+| netcoreapp2.0  |          9.0KB |       597.8KB |  +588.8KB |   +16.6KB |             +8.2KB |             +14.4KB |     +19.9KB |
+| netcoreapp2.1  |          9.0KB |       557.5KB |  +548.5KB |   +16.1KB |             +8.2KB |             +14.4KB |     +19.9KB |
+| netcoreapp2.2  |          9.0KB |       557.5KB |  +548.5KB |   +16.1KB |             +8.2KB |             +14.4KB |     +19.9KB |
+| netcoreapp3.0  |          9.5KB |       541.6KB |  +532.1KB |   +16.1KB |             +8.2KB |             +13.9KB |     +18.9KB |
+| netcoreapp3.1  |          9.5KB |       541.6KB |  +532.1KB |   +16.1KB |             +8.2KB |             +13.9KB |     +18.9KB |
+| net5.0         |          9.5KB |       486.8KB |  +477.3KB |   +16.1KB |             +8.2KB |             +13.9KB |     +18.9KB |
+| net6.0         |         10.0KB |       402.6KB |  +392.6KB |   +17.1KB |             +8.7KB |              +1.6KB |      +4.2KB |
+| net7.0         |         10.0KB |       365.0KB |  +355.0KB |   +16.5KB |             +6.9KB |              +1.1KB |      +4.2KB |
+| net8.0         |          9.5KB |       334.3KB |  +324.8KB |   +15.9KB |          +299bytes |              +1.1KB |      +3.7KB |
+| net9.0         |          9.5KB |       226.5KB |  +217.0KB |   +15.9KB |                    |              +1.1KB |      +4.2KB |
+| net10.0        |         10.0KB |       189.9KB |  +179.9KB |   +15.9KB |                    |              +1.6KB |      +4.2KB |
+| net11.0        |         10.0KB |        26.5KB |   +16.5KB |   +16.4KB |                    |              +1.1KB |      +4.2KB |

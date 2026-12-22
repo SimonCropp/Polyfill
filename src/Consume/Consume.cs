@@ -18,6 +18,9 @@ using System;
 using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+#if NETCOREAPP2_1_OR_GREATER
+using System.Collections.Immutable;
+#endif
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Diagnostics;
@@ -27,6 +30,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Net.Http;
+using System.Numerics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
@@ -99,14 +103,18 @@ class Consume
         type = typeof(DynamicallyAccessedMembersAttribute);
         type = typeof(DynamicDependencyAttribute);
         type = typeof(RequiresDynamicCodeAttribute);
+        type = typeof(RequiresAssemblyFilesAttribute);
         type = typeof(RequiresUnreferencedCodeAttribute);
         type = typeof(UnconditionalSuppressMessageAttribute);
         type = typeof(CompilerFeatureRequiredAttribute);
+        type = typeof(IUnion);
+        type = typeof(UnionAttribute);
 #if FeatureMemory
         type = typeof(CollectionBuilderAttribute);
 #endif
-        //TODO:
-        //type = typeof(AsyncMethodBuilderAttribute);
+        type = typeof(AsyncMethodBuilderAttribute);
+        type = typeof(CompilerLoweringPreserveAttribute);
+        type = typeof(IsClosedTypeAttribute);
 #if !NET6_0 && !NET5_0
         type = typeof(ObsoletedOSPlatformAttribute);
         type = typeof(SupportedOSPlatformGuardAttribute);
@@ -126,6 +134,19 @@ class Consume
         type = typeof(EnumerationOptions);
         type = typeof(MatchType);
         type = typeof(MatchCasing);
+
+        var collectionsMarshalList = new List<int> {1, 2, 3};
+        CollectionsMarshal.SetCount(collectionsMarshalList, 5);
+#if FeatureMemory && !WINDOWS_UWP
+        var collectionsMarshalSpan = CollectionsMarshal.AsSpan(collectionsMarshalList);
+#endif
+
+        var isPow2Int = BitOperations.IsPow2(8);
+        var isPow2Uint = BitOperations.IsPow2(8u);
+        var isPow2Long = BitOperations.IsPow2(8L);
+        var isPow2Ulong = BitOperations.IsPow2(8ul);
+        var isPow2Nint = BitOperations.IsPow2((nint) 8);
+        var isPow2Nuint = BitOperations.IsPow2((nuint) 8);
 
         var (key, value) = KeyValuePair.Create("a", "b");
 
@@ -182,10 +203,54 @@ class Consume
     {
     }
 
+#if FeatureMemory
+    void StringBuilder_ParamsSpan_Methods()
+    {
+        var builder = new StringBuilder();
+        ReadOnlySpan<object?> objects = new object?[] { 1, 2 };
+        ReadOnlySpan<string?> strings = new string?[] { "a", "b" };
+
+        builder.AppendFormat("{0}{1}", objects);
+        builder.AppendFormat(CultureInfo.InvariantCulture, "{0}{1}", objects);
+        builder.AppendJoin(',', objects);
+        builder.AppendJoin(',', strings);
+        builder.AppendJoin("-", objects);
+        builder.AppendJoin("-", strings);
+    }
+#endif
+
+#if NETCOREAPP2_1_OR_GREATER
+    void ImmutableDictionary_Methods()
+    {
+        ReadOnlySpan<KeyValuePair<string, int>> items = new KeyValuePair<string, int>[] { new("a", 1) };
+        var withOverwrite = ImmutableDictionary.CreateRangeWithOverwrite<string, int>(items);
+        withOverwrite = ImmutableDictionary.CreateRangeWithOverwrite(StringComparer.Ordinal, items);
+    }
+#endif
+
+    void Interlocked_Narrow_Methods()
+    {
+        byte unsignedByte = 0;
+        sbyte signedByte = 0;
+        short signedShort = 0;
+        ushort unsignedShort = 0;
+
+        unsignedByte = Interlocked.Exchange(ref unsignedByte, 1);
+        unsignedByte = Interlocked.CompareExchange(ref unsignedByte, 1, 0);
+        signedByte = Interlocked.Exchange(ref signedByte, 1);
+        signedByte = Interlocked.CompareExchange(ref signedByte, 1, 0);
+        signedShort = Interlocked.Exchange(ref signedShort, 1);
+        signedShort = Interlocked.CompareExchange(ref signedShort, 1, 0);
+        unsignedShort = Interlocked.Exchange(ref unsignedShort, 1);
+        unsignedShort = Interlocked.CompareExchange(ref unsignedShort, 1, 0);
+    }
+
     void GuidUsage()
     {
         var guid = Guid.CreateVersion7();
         guid = Guid.CreateVersion7(timestamp: DateTimeOffset.UtcNow);
+        var variant = guid.Variant;
+        var version = guid.Version;
         var result = Guid.TryParse(s: "", provider: null, result: out guid);
 #if FeatureMemory
         ReadOnlySpan<byte> byteSpan = default;
@@ -209,9 +274,65 @@ class Consume
         var result = IPAddress.TryParse(charSpan, out address);
 
         ReadOnlySpan<byte> byteSpan = default;
+        address = IPAddress.Parse(byteSpan);
         result = IPAddress.TryParse(byteSpan, out address);
+        result = IPAddress.IsValid(charSpan);
+        result = IPAddress.IsValidUtf8(byteSpan);
     }
 #endif
+
+#if FeatureMemory
+    void IdnMappingUsage()
+    {
+        var mapping = new IdnMapping();
+        Span<char> destination = stackalloc char[64];
+        var result = mapping.TryGetAscii("bücher.example".AsSpan(), destination, out var charsWritten);
+        result = mapping.TryGetUnicode("xn--bcher-kva.example".AsSpan(), destination, out charsWritten);
+    }
+#endif
+
+#if NETCOREAPP3_0_OR_GREATER
+    async Task RuneUsage()
+    {
+        var rune = new Rune(0x10400);
+        var textInfo = CultureInfo.InvariantCulture.TextInfo;
+        var lower = textInfo.ToLower(rune);
+        var upper = textInfo.ToUpper(rune);
+
+        using var writer = new StringWriter();
+        await writer.WriteAsync(rune);
+        await writer.WriteLineAsync(rune);
+    }
+#endif
+
+#if !NET || NET11_0_OR_GREATER
+    [UnmanagedCallersOnly(AssociatedSourceType = typeof(Consume))]
+    static void UnmanagedCallersOnlyUsage()
+    {
+    }
+#endif
+
+    void IPEndPointUsage()
+    {
+        var endpoint = IPEndPoint.Parse("127.0.0.1:80");
+        var result = IPEndPoint.TryParse("127.0.0.1:80", out endpoint);
+
+#if FeatureMemory
+        ReadOnlySpan<char> charSpan = default;
+        endpoint = IPEndPoint.Parse(charSpan);
+        result = IPEndPoint.TryParse(charSpan, out endpoint);
+
+        ReadOnlySpan<byte> byteSpan = default;
+        endpoint = IPEndPoint.Parse(byteSpan);
+        result = IPEndPoint.TryParse(byteSpan, out endpoint);
+
+        var formatted = new IPEndPoint(IPAddress.Loopback, 80);
+        Span<char> chars = stackalloc char[64];
+        result = formatted.TryFormat(chars, out var charsWritten);
+        Span<byte> bytes = stackalloc byte[64];
+        result = formatted.TryFormat(bytes, out var bytesWritten);
+#endif
+    }
 
 #if FeatureMemory
     void Base64UrlUsage()
@@ -248,6 +369,207 @@ class Consume
         Base64Url.IsValid(charSource, out _);
         Base64Url.IsValid(source);
         Base64Url.IsValid(source, out _);
+    }
+#endif
+
+#if FeatureMemory
+    void StreamWrappersUsage()
+    {
+        var bytes = new byte[10];
+
+        using (Stream stringStream = new StringStream("text", Encoding.UTF8))
+        {
+            stringStream.Read(bytes, 0, bytes.Length);
+        }
+
+        using (var stringStream = new StringStream("text".AsMemory(), Encoding.UTF8))
+        {
+            Encoding encoding = stringStream.Encoding;
+            stringStream.ReadByte();
+        }
+
+        using (Stream readOnly = new ReadOnlyMemoryStream(new ReadOnlyMemory<byte>(bytes)))
+        {
+            readOnly.Read(bytes, 0, bytes.Length);
+        }
+
+        using (Stream writable = new WritableMemoryStream(new Memory<byte>(bytes)))
+        {
+            writable.Write(bytes, 0, bytes.Length);
+        }
+
+        using (Stream sequenceStream = new System.Buffers.ReadOnlySequenceStream(new System.Buffers.ReadOnlySequence<byte>(bytes)))
+        {
+            sequenceStream.Read(bytes, 0, bytes.Length);
+        }
+    }
+
+    void ArrayBufferWriterUsage()
+    {
+        var defaultCapacity = new System.Buffers.ArrayBufferWriter<byte>();
+        System.Buffers.IBufferWriter<byte> bufferWriter = defaultCapacity;
+
+        var writer = new System.Buffers.ArrayBufferWriter<byte>(16);
+        Span<byte> span = writer.GetSpan(4);
+        span[0] = 1;
+        writer.Advance(1);
+        Memory<byte> memory = writer.GetMemory(4);
+        memory.Span[0] = 2;
+        writer.Advance(1);
+        ReadOnlyMemory<byte> writtenMemory = writer.WrittenMemory;
+        ReadOnlySpan<byte> writtenSpan = writer.WrittenSpan;
+        int writtenCount = writer.WrittenCount;
+        int capacity = writer.Capacity;
+        int freeCapacity = writer.FreeCapacity;
+        writer.ResetWrittenCount();
+        writer.Clear();
+    }
+#endif
+
+#if FeatureMemory
+    void Base64Usage()
+    {
+        ReadOnlySpan<byte> source = default;
+        Span<char> charDest = default;
+        Span<byte> byteDest = default;
+        ReadOnlySpan<char> charSource = default;
+
+        Base64.GetEncodedLength(0);
+        Base64.GetMaxDecodedLength(0);
+        Base64.EncodeToString(source);
+        Base64.EncodeToChars(source);
+        Base64.EncodeToChars(source, charDest);
+        Base64.EncodeToChars(source, charDest, bytesConsumed: out _, charsWritten: out _, isFinalBlock: true);
+        Base64.TryEncodeToChars(source, charDest, out _);
+        Base64.EncodeToUtf8(source);
+        Base64.EncodeToUtf8(source, byteDest);
+        Base64.TryEncodeToUtf8(source, byteDest, out _);
+        Base64.TryEncodeToUtf8InPlace(byteDest, 0, out _);
+        Base64.DecodeFromChars(charSource);
+        Base64.DecodeFromChars(charSource, byteDest);
+        Base64.DecodeFromChars(charSource, byteDest, charsConsumed: out _, bytesWritten: out _, isFinalBlock: true);
+        Base64.TryDecodeFromChars(charSource, byteDest, out _);
+        Base64.DecodeFromUtf8(source);
+        Base64.DecodeFromUtf8(source, byteDest);
+        Base64.TryDecodeFromUtf8(source, byteDest, out _);
+    }
+#endif
+
+#if FeatureMemory
+    void BitConverter_Span_Methods()
+    {
+        var source = new byte[16];
+        Span<byte> destination = stackalloc byte[16];
+
+        var boolean = BitConverter.ToBoolean(source.AsSpan());
+        var character = BitConverter.ToChar(source.AsSpan());
+        var int16 = BitConverter.ToInt16(source.AsSpan());
+        var int32 = BitConverter.ToInt32(source.AsSpan());
+        var int64 = BitConverter.ToInt64(source.AsSpan());
+        var single = BitConverter.ToSingle(source.AsSpan());
+        var doubleValue = BitConverter.ToDouble(source.AsSpan());
+        var uint16 = BitConverter.ToUInt16(source.AsSpan());
+        var uint32 = BitConverter.ToUInt32(source.AsSpan());
+        var uint64 = BitConverter.ToUInt64(source.AsSpan());
+
+        var wroteBoolean = BitConverter.TryWriteBytes(destination, boolean);
+        var wroteChar = BitConverter.TryWriteBytes(destination, character);
+        var wroteInt16 = BitConverter.TryWriteBytes(destination, int16);
+        var wroteInt32 = BitConverter.TryWriteBytes(destination, int32);
+        var wroteInt64 = BitConverter.TryWriteBytes(destination, int64);
+        var wroteSingle = BitConverter.TryWriteBytes(destination, single);
+        var wroteDouble = BitConverter.TryWriteBytes(destination, doubleValue);
+        var wroteUInt16 = BitConverter.TryWriteBytes(destination, uint16);
+        var wroteUInt32 = BitConverter.TryWriteBytes(destination, uint32);
+        var wroteUInt64 = BitConverter.TryWriteBytes(destination, uint64);
+    }
+#endif
+
+    void TextWriter_CreateBroadcasting_Methods()
+    {
+        using var first = new StringWriter();
+        using var second = new StringWriter();
+        using var broadcast = TextWriter.CreateBroadcasting(first, second);
+        broadcast.Write("value");
+        broadcast.WriteLine();
+        broadcast.Flush();
+    }
+
+#if NET6_0_OR_GREATER
+    void ISOWeek_DateOnly_Methods()
+    {
+        var date = new DateOnly(2024, 1, 1);
+        var week = ISOWeek.GetWeekOfYear(date);
+        var year = ISOWeek.GetYear(date);
+        date = ISOWeek.ToDateOnly(year, week, DayOfWeek.Monday);
+    }
+#endif
+
+#if NET5_0_OR_GREATER
+    void BitConverter_Half_Methods()
+    {
+        var value = (Half) 1.5f;
+        var bytes = BitConverter.GetBytes(value);
+        var int16Bits = BitConverter.HalfToInt16Bits(value);
+        var uint16Bits = BitConverter.HalfToUInt16Bits(value);
+        value = BitConverter.Int16BitsToHalf(int16Bits);
+        value = BitConverter.UInt16BitsToHalf(uint16Bits);
+        value = BitConverter.ToHalf(bytes, 0);
+        value = BitConverter.ToHalf(bytes.AsSpan());
+        var wrote = BitConverter.TryWriteBytes(bytes.AsSpan(), value);
+    }
+#endif
+
+#if NET7_0_OR_GREATER
+    void BitConverter_Int128_Methods()
+    {
+        var bytes = BitConverter.GetBytes((Int128) 1);
+        var unsignedBytes = BitConverter.GetBytes((UInt128) 1);
+        var signed = BitConverter.ToInt128(bytes, 0);
+        signed = BitConverter.ToInt128(bytes.AsSpan());
+        var unsigned = BitConverter.ToUInt128(unsignedBytes, 0);
+        unsigned = BitConverter.ToUInt128(unsignedBytes.AsSpan());
+        var wroteSigned = BitConverter.TryWriteBytes(bytes.AsSpan(), signed);
+        var wroteUnsigned = BitConverter.TryWriteBytes(unsignedBytes.AsSpan(), unsigned);
+    }
+#endif
+
+    void VolatileBarrierUsage()
+    {
+        Volatile.ReadBarrier();
+        Volatile.WriteBarrier();
+    }
+
+    void UriSchemeDataUsage()
+    {
+        _ = Uri.UriSchemeData;
+    }
+
+#if FeatureMemory
+    void UriEscapingUsage()
+    {
+        var escaped = Uri.EscapeDataString("a b".AsSpan());
+        var unescaped = Uri.UnescapeDataString("a%20b".AsSpan());
+        Span<char> destination = stackalloc char[10];
+        var escapedOk = Uri.TryEscapeDataString("a b".AsSpan(), destination, out var escapedWritten);
+        var unescapedOk = Uri.TryUnescapeDataString("a%20b".AsSpan(), destination, out var unescapedWritten);
+    }
+#endif
+
+#if FeatureMemory
+    void Utf16Usage()
+    {
+        ReadOnlySpan<char> chars = default;
+        System.Text.Unicode.Utf16.IsValid(chars);
+        System.Text.Unicode.Utf16.IndexOfInvalidSubsequence(chars);
+    }
+#endif
+
+#if NETCOREAPP3_0_OR_GREATER && !RefsBclMemory
+    void Utf8InvalidSubsequenceUsage()
+    {
+        ReadOnlySpan<byte> bytes = default;
+        System.Text.Unicode.Utf8.IndexOfInvalidSubsequence(bytes);
     }
 #endif
 
@@ -366,6 +688,152 @@ class Consume
 #endif
     }
 
+    void CryptographicOperationsUsage()
+    {
+        var name = HashAlgorithmName.SHA256;
+
+        CryptographicOperations.HashData(name, (byte[]) null!);
+        CryptographicOperations.HashData(name, (Stream) null!);
+        CryptographicOperations.HmacData(name, (byte[]) null!, (byte[]) null!);
+        CryptographicOperations.HmacData(name, (byte[]) null!, (Stream) null!);
+        CryptographicOperations.VerifyHmac(name, (byte[]) null!, (byte[]) null!, (byte[]) null!);
+        CryptographicOperations.VerifyHmac(name, (byte[]) null!, (Stream) null!, (byte[]) null!);
+#if FeatureValueTask
+        CryptographicOperations.HashDataAsync(name, (Stream) null!, CancellationToken.None);
+        CryptographicOperations.HmacDataAsync(name, (byte[]) null!, (Stream) null!, CancellationToken.None);
+        CryptographicOperations.VerifyHmacAsync(name, (byte[]) null!, (Stream) null!, (byte[]) null!, CancellationToken.None);
+#endif
+#if FeatureMemory
+        Span<byte> span = default;
+        ReadOnlySpan<byte> readOnlySpan = default;
+        Memory<byte> memory = default;
+        ReadOnlyMemory<byte> readOnlyMemory = default;
+
+        CryptographicOperations.FixedTimeEquals(readOnlySpan, readOnlySpan);
+        CryptographicOperations.FixedTimeEquals(readOnlySpan, (byte) 0);
+        CryptographicOperations.ZeroMemory(span);
+        CryptographicOperations.HashData(name, readOnlySpan);
+        CryptographicOperations.HashData(name, readOnlySpan, span);
+        CryptographicOperations.HashData(name, (Stream) null!, span);
+        CryptographicOperations.TryHashData(name, readOnlySpan, span, out _);
+        CryptographicOperations.HmacData(name, readOnlySpan, readOnlySpan);
+        CryptographicOperations.HmacData(name, readOnlySpan, readOnlySpan, span);
+        CryptographicOperations.HmacData(name, readOnlySpan, (Stream) null!);
+        CryptographicOperations.HmacData(name, readOnlySpan, (Stream) null!, span);
+        CryptographicOperations.TryHmacData(name, readOnlySpan, readOnlySpan, span, out _);
+        CryptographicOperations.VerifyHmac(name, readOnlySpan, readOnlySpan, readOnlySpan);
+        CryptographicOperations.VerifyHmac(name, readOnlySpan, (Stream) null!, readOnlySpan);
+#if FeatureValueTask
+        CryptographicOperations.HashDataAsync(name, (Stream) null!, memory);
+        CryptographicOperations.HashDataAsync(name, (Stream) null!, memory, CancellationToken.None);
+        CryptographicOperations.HmacDataAsync(name, readOnlyMemory, (Stream) null!);
+        CryptographicOperations.HmacDataAsync(name, readOnlyMemory, (Stream) null!, CancellationToken.None);
+        CryptographicOperations.HmacDataAsync(name, readOnlyMemory, (Stream) null!, memory, CancellationToken.None);
+        CryptographicOperations.VerifyHmacAsync(name, readOnlyMemory, (Stream) null!, readOnlyMemory);
+        CryptographicOperations.VerifyHmacAsync(name, readOnlyMemory, (Stream) null!, readOnlyMemory, CancellationToken.None);
+#endif
+#endif
+    }
+
+    void HmacVerifyUsage()
+    {
+        HMACMD5.Verify((byte[]) null!, (byte[]) null!, (byte[]) null!);
+        HMACMD5.Verify((byte[]) null!, (Stream) null!, (byte[]) null!);
+        HMACSHA1.Verify((byte[]) null!, (byte[]) null!, (byte[]) null!);
+        HMACSHA1.Verify((byte[]) null!, (Stream) null!, (byte[]) null!);
+        HMACSHA256.Verify((byte[]) null!, (byte[]) null!, (byte[]) null!);
+        HMACSHA256.Verify((byte[]) null!, (Stream) null!, (byte[]) null!);
+        HMACSHA384.Verify((byte[]) null!, (byte[]) null!, (byte[]) null!);
+        HMACSHA384.Verify((byte[]) null!, (Stream) null!, (byte[]) null!);
+        HMACSHA512.Verify((byte[]) null!, (byte[]) null!, (byte[]) null!);
+        HMACSHA512.Verify((byte[]) null!, (Stream) null!, (byte[]) null!);
+#if FeatureValueTask
+        HMACMD5.VerifyAsync((byte[]) null!, (Stream) null!, (byte[]) null!, CancellationToken.None);
+        HMACSHA1.VerifyAsync((byte[]) null!, (Stream) null!, (byte[]) null!, CancellationToken.None);
+        HMACSHA256.VerifyAsync((byte[]) null!, (Stream) null!, (byte[]) null!, CancellationToken.None);
+        HMACSHA384.VerifyAsync((byte[]) null!, (Stream) null!, (byte[]) null!, CancellationToken.None);
+        HMACSHA512.VerifyAsync((byte[]) null!, (Stream) null!, (byte[]) null!, CancellationToken.None);
+#endif
+#if FeatureMemory
+        ReadOnlySpan<byte> readOnlySpan = default;
+        ReadOnlyMemory<byte> readOnlyMemory = default;
+
+        HMACMD5.Verify(readOnlySpan, readOnlySpan, readOnlySpan);
+        HMACMD5.Verify(readOnlySpan, (Stream) null!, readOnlySpan);
+        HMACSHA1.Verify(readOnlySpan, readOnlySpan, readOnlySpan);
+        HMACSHA1.Verify(readOnlySpan, (Stream) null!, readOnlySpan);
+        HMACSHA256.Verify(readOnlySpan, readOnlySpan, readOnlySpan);
+        HMACSHA256.Verify(readOnlySpan, (Stream) null!, readOnlySpan);
+        HMACSHA384.Verify(readOnlySpan, readOnlySpan, readOnlySpan);
+        HMACSHA384.Verify(readOnlySpan, (Stream) null!, readOnlySpan);
+        HMACSHA512.Verify(readOnlySpan, readOnlySpan, readOnlySpan);
+        HMACSHA512.Verify(readOnlySpan, (Stream) null!, readOnlySpan);
+#if FeatureValueTask
+        HMACMD5.VerifyAsync(readOnlyMemory, (Stream) null!, readOnlyMemory, CancellationToken.None);
+        HMACSHA1.VerifyAsync(readOnlyMemory, (Stream) null!, readOnlyMemory, CancellationToken.None);
+        HMACSHA256.VerifyAsync(readOnlyMemory, (Stream) null!, readOnlyMemory, CancellationToken.None);
+        HMACSHA384.VerifyAsync(readOnlyMemory, (Stream) null!, readOnlyMemory, CancellationToken.None);
+        HMACSHA512.VerifyAsync(readOnlyMemory, (Stream) null!, readOnlyMemory, CancellationToken.None);
+#endif
+#endif
+#if NET8_0_OR_GREATER
+        HMACSHA3_256.Verify((byte[]) null!, (byte[]) null!, (byte[]) null!);
+        HMACSHA3_256.Verify((byte[]) null!, (Stream) null!, (byte[]) null!);
+        HMACSHA3_256.Verify(readOnlySpan, readOnlySpan, readOnlySpan);
+        HMACSHA3_256.Verify(readOnlySpan, (Stream) null!, readOnlySpan);
+        HMACSHA3_256.VerifyAsync((byte[]) null!, (Stream) null!, (byte[]) null!, CancellationToken.None);
+        HMACSHA3_256.VerifyAsync(readOnlyMemory, (Stream) null!, readOnlyMemory, CancellationToken.None);
+        HMACSHA3_384.Verify((byte[]) null!, (byte[]) null!, (byte[]) null!);
+        HMACSHA3_384.Verify((byte[]) null!, (Stream) null!, (byte[]) null!);
+        HMACSHA3_384.Verify(readOnlySpan, readOnlySpan, readOnlySpan);
+        HMACSHA3_384.Verify(readOnlySpan, (Stream) null!, readOnlySpan);
+        HMACSHA3_384.VerifyAsync((byte[]) null!, (Stream) null!, (byte[]) null!, CancellationToken.None);
+        HMACSHA3_384.VerifyAsync(readOnlyMemory, (Stream) null!, readOnlyMemory, CancellationToken.None);
+        HMACSHA3_512.Verify((byte[]) null!, (byte[]) null!, (byte[]) null!);
+        HMACSHA3_512.Verify((byte[]) null!, (Stream) null!, (byte[]) null!);
+        HMACSHA3_512.Verify(readOnlySpan, readOnlySpan, readOnlySpan);
+        HMACSHA3_512.Verify(readOnlySpan, (Stream) null!, readOnlySpan);
+        HMACSHA3_512.VerifyAsync((byte[]) null!, (Stream) null!, (byte[]) null!, CancellationToken.None);
+        HMACSHA3_512.VerifyAsync(readOnlyMemory, (Stream) null!, readOnlyMemory, CancellationToken.None);
+#endif
+    }
+
+#if !NETFRAMEWORK || NET471_OR_GREATER
+    void IncrementalHashUsage(IncrementalHash hash)
+    {
+        hash.VerifyHashAndReset((byte[]) null!);
+#if FeatureMemory
+        hash.VerifyHashAndReset(ReadOnlySpan<byte>.Empty);
+#endif
+#if NET5_0_OR_GREATER
+        hash.VerifyCurrentHash((byte[]) null!);
+        hash.VerifyCurrentHash(ReadOnlySpan<byte>.Empty);
+#endif
+    }
+#endif
+
+#if NET9_0_OR_GREATER
+    void KmacUsage(Kmac128 kmac128, Kmac256 kmac256, KmacXof128 kmacXof128, KmacXof256 kmacXof256)
+    {
+        kmac128.VerifyCurrentHash((byte[]) null!);
+        kmac128.VerifyCurrentHash(ReadOnlySpan<byte>.Empty);
+        kmac128.VerifyHashAndReset((byte[]) null!);
+        kmac128.VerifyHashAndReset(ReadOnlySpan<byte>.Empty);
+        kmac256.VerifyCurrentHash((byte[]) null!);
+        kmac256.VerifyCurrentHash(ReadOnlySpan<byte>.Empty);
+        kmac256.VerifyHashAndReset((byte[]) null!);
+        kmac256.VerifyHashAndReset(ReadOnlySpan<byte>.Empty);
+        kmacXof128.VerifyCurrentHash((byte[]) null!);
+        kmacXof128.VerifyCurrentHash(ReadOnlySpan<byte>.Empty);
+        kmacXof128.VerifyHashAndReset((byte[]) null!);
+        kmacXof128.VerifyHashAndReset(ReadOnlySpan<byte>.Empty);
+        kmacXof256.VerifyCurrentHash((byte[]) null!);
+        kmacXof256.VerifyCurrentHash(ReadOnlySpan<byte>.Empty);
+        kmacXof256.VerifyHashAndReset((byte[]) null!);
+        kmacXof256.VerifyHashAndReset(ReadOnlySpan<byte>.Empty);
+    }
+#endif
+
 #if FeatureMemory
 
     void CollectionBuilderAttribute()
@@ -390,6 +858,8 @@ class Consume
     {
         var range = "value"[1..];
         var index = "value"[^2];
+        // named constructor parameters must match the BCL (lowercase start/end)
+        var namedRange = new Range(start: Index.Start, end: Index.End);
         //Array not supported due to no RuntimeHelpers.GetSubArray
         // var subArray = new[]
         // {
@@ -409,6 +879,14 @@ class Consume
         var uintFromFloat = BitConverter.SingleToUInt32Bits(1.0f);
         var doubleFromULong = BitConverter.UInt64BitsToDouble(0x3FF0000000000000ul);
         var ulongFromDouble = BitConverter.DoubleToUInt64Bits(1.0);
+    }
+
+    void BitArray_Methods()
+    {
+        var bitArray = new BitArray(8, true);
+        bool hasAllSet = bitArray.HasAllSet();
+        bool hasAnySet = bitArray.HasAnySet();
+        int popCount = bitArray.PopCount();
     }
 
     void BinaryPrimitives_Methods()
@@ -438,6 +916,40 @@ class Consume
         BinaryPrimitives.TryWriteSingleLittleEndian(span, 1.0f);
     }
 #endif
+
+    void Log10_Methods()
+    {
+        byte byteLog10 = byte.Log10(100);
+        sbyte sbyteLog10 = sbyte.Log10(100);
+        short shortLog10 = short.Log10(100);
+        ushort ushortLog10 = ushort.Log10(100);
+        int intLog10 = int.Log10(100);
+        uint uintLog10 = uint.Log10(100);
+        long longLog10 = long.Log10(100);
+        ulong ulongLog10 = ulong.Log10(100);
+        nint nintLog10 = nint.Log10(100);
+        nuint nuintLog10 = nuint.Log10(100);
+#if NET7_0_OR_GREATER
+        Int128 int128Log10 = Int128.Log10(100);
+        UInt128 uint128Log10 = UInt128.Log10(100);
+#endif
+    }
+
+    void BigMul_Methods()
+    {
+        long intBigMul = int.BigMul(2, 3);
+        ulong uintBigMul = uint.BigMul(2, 3);
+        long mathHigh = Math.BigMul(2L, 3L, out var mathLow);
+        ulong mathUnsignedHigh = Math.BigMul(2UL, 3UL, out var mathUnsignedLow);
+        nint nintBigMul = nint.BigMul(2, 3, out var nintLower);
+        nuint nuintBigMul = nuint.BigMul(2, 3, out var nuintLower);
+#if NET7_0_OR_GREATER
+        Int128 longBigMul = long.BigMul(2, 3);
+        UInt128 ulongBigMul = ulong.BigMul(2, 3);
+        Int128 int128BigMul = Int128.BigMul(2, 3, out var int128Lower);
+        UInt128 uint128BigMul = UInt128.BigMul(2, 3, out var uint128Lower);
+#endif
+    }
 
     void Byte_Methods()
     {
@@ -500,6 +1012,23 @@ class Consume
         var isAsciiHexDigitUpper = char.IsAsciiHexDigitUpper('\u0041');
         var charEquals = 'A'.Equals('a', StringComparison.OrdinalIgnoreCase);
         var isBetween = char.IsBetween('c', 'a', 'z');
+        char toLowerOrdinalChar = char.ToLowerOrdinal('A');
+        char toUpperOrdinalChar = char.ToUpperOrdinal('a');
+
+        string toLowerOrdinal = "ABC".ToLowerOrdinal();
+        string toUpperOrdinal = "abc".ToUpperOrdinal();
+
+#if FeatureMemory
+        Span<char> casingDestination = new char[3];
+        int loweredCount = "ABC".AsSpan().ToLowerOrdinal(casingDestination);
+        int upperedCount = "abc".AsSpan().ToUpperOrdinal(casingDestination);
+#endif
+
+#if NETCOREAPP3_0_OR_GREATER
+        Rune loweredRune = Rune.ToLowerOrdinal(new('A'));
+        Rune upperedRune = Rune.ToUpperOrdinal(new('a'));
+        bool runeEquals = new Rune('A').Equals(new('a'), StringComparison.OrdinalIgnoreCase);
+#endif
     }
 
     class WithMethods
@@ -555,6 +1084,12 @@ class Consume
         bag.Clear();
     }
 
+    void ConditionalWeakTable_Methods()
+    {
+        var table = new ConditionalWeakTable<string, string>();
+        table.Remove("key", out _);
+    }
+
     void ConcurrentQueue_Methods()
     {
         var queue = new ConcurrentQueue<string>();
@@ -581,6 +1116,44 @@ class Consume
         pairs.ToDictionary();
         pairs.ToDictionary(StringComparer.Ordinal);
     }
+
+#if !NET9_0_OR_GREATER
+    void Dictionary_AlternateLookup()
+    {
+        var dictionary = new Dictionary<KeyHolder, int>(new KeyHolderAlternateComparer());
+        var lookup = dictionary.GetAlternateLookup<KeyHolder, int, string>();
+        _ = lookup.Dictionary;
+        lookup.ContainsKey("a");
+        lookup.TryAdd("a", 1);
+        lookup.TryGetValue("a", out var value);
+        lookup.TryGetValue("a", out var actualKey, out value);
+        lookup["a"] = 2;
+        _ = lookup["a"];
+        lookup.Remove("a");
+        lookup.Remove("a", out actualKey, out value);
+
+        if (dictionary.TryGetAlternateLookup<KeyHolder, int, string>(out var maybeLookup))
+        {
+            _ = maybeLookup.Dictionary;
+        }
+    }
+
+    class KeyHolder
+    {
+        public string Name { get; set; } = "";
+    }
+
+    class KeyHolderAlternateComparer :
+        IEqualityComparer<KeyHolder>,
+        IAlternateEqualityComparer<string, KeyHolder>
+    {
+        public bool Equals(KeyHolder? x, KeyHolder? y) => x?.Name == y?.Name;
+        public int GetHashCode(KeyHolder target) => target.Name.GetHashCode();
+        public bool Equals(string alternate, KeyHolder other) => alternate == other.Name;
+        public int GetHashCode(string alternate) => alternate.GetHashCode();
+        public KeyHolder Create(string alternate) => new() { Name = alternate };
+    }
+#endif
 
     void Lock_Methods()
     {
@@ -648,6 +1221,25 @@ class Consume
 
     class Order;
 
+    void DateTime_Methods()
+    {
+        var invariant = CultureInfo.InvariantCulture;
+        var parsed = DateTime.TryParse("2024-03-15", invariant, out var dateTime);
+        parsed = DateTimeOffset.TryParse("2024-03-15", invariant, out var dateTimeOffset);
+#if FeatureMemory
+        parsed = DateTime.TryParse("2024-03-15".AsSpan(), out dateTime);
+        parsed = DateTime.TryParse("2024-03-15".AsSpan(), invariant, out dateTime);
+        parsed = DateTime.TryParse("2024-03-15".AsSpan(), invariant, DateTimeStyles.None, out dateTime);
+        parsed = DateTime.TryParseExact("2024-03-15".AsSpan(), "yyyy-MM-dd", invariant, DateTimeStyles.None, out dateTime);
+        parsed = DateTime.TryParseExact("2024-03-15".AsSpan(), "yyyy-MM-dd".AsSpan(), invariant, DateTimeStyles.None, out dateTime);
+        parsed = DateTimeOffset.TryParse("2024-03-15".AsSpan(), out dateTimeOffset);
+        parsed = DateTimeOffset.TryParse("2024-03-15".AsSpan(), invariant, out dateTimeOffset);
+        parsed = DateTimeOffset.TryParse("2024-03-15".AsSpan(), invariant, DateTimeStyles.None, out dateTimeOffset);
+        parsed = DateTimeOffset.TryParseExact("2024-03-15".AsSpan(), "yyyy-MM-dd", invariant, DateTimeStyles.None, out dateTimeOffset);
+        parsed = DateTimeOffset.TryParseExact("2024-03-15".AsSpan(), "yyyy-MM-dd".AsSpan(), invariant, DateTimeStyles.None, out dateTimeOffset);
+#endif
+    }
+
     void Decimal_Methods()
     {
         decimal.TryParse(s: "1", provider: null, result: out _);
@@ -660,6 +1252,28 @@ class Consume
         decimal.TryParse(s: ['1'], style: NumberStyles.Integer, provider: null, result: out _);
 #endif
     }
+
+#if FeatureNumerics && FeatureMemory
+    void BigInteger_Methods()
+    {
+        BigInteger.Parse(utf8Text: "1"u8);
+        BigInteger.Parse(utf8Text: "1"u8, style: NumberStyles.Integer, provider: null);
+        BigInteger.Parse(utf8Text: "1"u8, provider: null);
+        BigInteger.TryParse(utf8Text: "1"u8, result: out _);
+        BigInteger.TryParse(utf8Text: "1"u8, style: NumberStyles.Integer, provider: null, result: out _);
+        BigInteger.TryParse(utf8Text: "1"u8, provider: null, result: out _);
+        BigInteger.One.TryFormat(utf8Destination: new byte[10], bytesWritten: out _);
+        BigInteger.One.TryFormat(utf8Destination: new byte[10], bytesWritten: out _, format: "N0", provider: null);
+    }
+#endif
+
+#if FeatureNumerics && NET7_0_OR_GREATER
+    void Complex_Methods()
+    {
+        Complex.TryParse(utf8Text: "1"u8, style: NumberStyles.Float, provider: null, result: out _);
+        Complex.TryParse(utf8Text: "1"u8, provider: null, result: out _);
+    }
+#endif
 
     void Double_Methods()
     {
@@ -690,6 +1304,8 @@ class Consume
     {
         var comparer = EqualityComparer<int>.Create((x, y) => x == y, x => x);
         comparer = EqualityComparer<int>.Create((x, y) => x == y);
+        comparer = EqualityComparer<int>.Create(x => x);
+        comparer = EqualityComparer<int>.Create(x => x, EqualityComparer<int>.Default);
     }
 
     void Enum_Methods()
@@ -701,6 +1317,18 @@ class Consume
     void Encoding_Methods()
     {
         var latin1 = Encoding.Latin1;
+#if FeatureMemory
+        var preamble = Encoding.UTF8.Preamble;
+#endif
+    }
+
+    void Encoder_Methods()
+    {
+#if FeatureMemory
+        var encoder = Encoding.UTF8.GetEncoder();
+        var bytes = new byte[16];
+        encoder.Convert("text".AsSpan(), bytes.AsSpan(), true, out var charsUsed, out var bytesUsed, out var completed);
+#endif
     }
 
     void Environment_Methods()
@@ -778,6 +1406,13 @@ class Consume
         elapsed = Stopwatch.GetElapsedTime(timestamp, Stopwatch.GetTimestamp());
     }
 
+#if NET471_OR_GREATER || NETCOREAPP || NETSTANDARD2_1_OR_GREATER
+    void RuntimeFeature_Methods()
+    {
+        var supported = RuntimeFeature.IsMultithreadingSupported;
+    }
+#endif
+
     void Path_Methods()
     {
         var relative = Path.GetRelativePath("/folder1/folder2", "/folder1/folder3");
@@ -794,6 +1429,11 @@ class Consume
         using var stderr = Console.OpenStandardErrorHandle();
     }
 
+    void GC_Methods()
+    {
+        var array = GC.AllocateUninitializedArray<int>(10);
+    }
+
     void File_Methods()
     {
         const string TestFilePath = "testfile.txt";
@@ -801,14 +1441,17 @@ class Consume
         var sourceContent = "Test content";
         File.WriteAllText(TestFilePath, sourceContent);
 
+#if FeatureMemory
+        ReadOnlySpan<byte> byteSpan = new byte[] { 1, 2, 3 };
+        File.WriteAllBytes(TestFilePath, byteSpan);
+#endif
+
         var fileMode = File.GetUnixFileMode(TestFilePath);
 
         // Use the | bitwise OR operator to combine multiple file modes
         File.SetUnixFileMode(TestFilePath, UnixFileMode.OtherRead | UnixFileMode.OtherWrite);
 
-#if !NET11_0_OR_GREATER
         using var nullHandle = File.OpenNullHandle();
-#endif
 
         var hardLink = File.CreateHardLink("hardlink.txt", TestFilePath);
         var fileInfo = new FileInfo("hardlink2.txt");
@@ -823,6 +1466,24 @@ class Consume
         set.TrimExcess(1);
         set.TrimExcess();
     }
+
+#if !NET9_0_OR_GREATER
+    void HashSet_AlternateLookup()
+    {
+        var set = new HashSet<KeyHolder>(new KeyHolderAlternateComparer());
+        var lookup = set.GetAlternateLookup<KeyHolder, string>();
+        _ = lookup.Set;
+        lookup.Add("a");
+        lookup.Contains("a");
+        lookup.TryGetValue("a", out var actual);
+        lookup.Remove("a");
+
+        if (set.TryGetAlternateLookup<KeyHolder, string>(out var maybeLookup))
+        {
+            _ = maybeLookup.Set;
+        }
+    }
+#endif
 
 #if FeatureHttp
     void HttpClient_Methods(HttpClient target)
@@ -880,6 +1541,28 @@ class Consume
         await client.SendAsync(data, "localhost", 12345, CancellationToken.None);
 #endif
     }
+
+    async Task Socket_Methods()
+    {
+        using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+        await socket.ConnectAsync(new IPEndPoint(IPAddress.Loopback, 12345), CancellationToken.None);
+        await socket.DisconnectAsync(false, CancellationToken.None);
+#if FeatureMemory
+        Memory<byte> receiveBuffer = new byte[3];
+        ReadOnlyMemory<byte> sendBuffer = new byte[] {1, 2, 3};
+        await socket.ReceiveFromAsync(receiveBuffer, SocketFlags.None, new IPEndPoint(IPAddress.Any, 0), CancellationToken.None);
+        await socket.SendToAsync(sendBuffer, SocketFlags.None, new IPEndPoint(IPAddress.Loopback, 12345), CancellationToken.None);
+#endif
+    }
+#endif
+
+#if FeatureMemory
+    void Socket_SyncMethods()
+    {
+        using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+        ReadOnlySpan<byte> buffer = [1, 2, 3];
+        socket.SendTo(buffer, SocketFlags.None, new IPEndPoint(IPAddress.Loopback, 12345));
+    }
 #endif
 
 #if FeatureMemory
@@ -909,11 +1592,14 @@ class Consume
         };
         enumerable.TryGetNonEnumeratedCount(out var count);
         var append = enumerable.Append("c");
+        var prepend = enumerable.Prepend("c");
         var maxBy = enumerable.MaxBy(_ => _);
         var chunk = enumerable.Chunk(3);
         var minBy = enumerable.MinBy(_ => _);
         var distinctBy = enumerable.DistinctBy(_ => _);
         var skipLast = enumerable.SkipLast(1);
+        var toHashSet = enumerable.ToHashSet();
+        var toHashSetComparer = enumerable.ToHashSet(StringComparer.OrdinalIgnoreCase);
         int[] numbers = [1, 2, 3, 4];
         string[] words = ["one", "two", "three"];
         var numbersAndWords = numbers.Zip(words, (first, second) => first + " " + second);
@@ -932,12 +1618,25 @@ class Consume
         IEnumerable<int> lengths = [1];
         var intersectBy = enumerable.IntersectBy(lengths, _ => _.Length);
         var intersectByComparer = enumerable.IntersectBy(lengths, _ => _.Length, EqualityComparer<int>.Default);
+        IEnumerable<string> joinInner = ["a", "b"];
+        var fullJoin = enumerable.FullJoin(joinInner, _ => _, _ => _, (o, i) => $"{o}-{i}");
+        var fullJoinComparer = enumerable.FullJoin(joinInner, _ => _, _ => _, (o, i) => $"{o}-{i}", StringComparer.OrdinalIgnoreCase);
+        var groupJoin = enumerable.GroupJoin(joinInner, _ => _, _ => _);
+        var groupJoinComparer = enumerable.GroupJoin(joinInner, _ => _, _ => _, StringComparer.OrdinalIgnoreCase);
 #if FeatureValueTuple
         IEnumerable<(string Key, int Value)> inner = [("a", 1)];
         var leftJoin = enumerable.LeftJoin(inner, _ => _, _ => _.Key, (o, i) => $"{o}-{i.Value}");
         var leftJoinComparer = enumerable.LeftJoin(inner, _ => _, _ => _.Key, (o, i) => $"{o}-{i.Value}", StringComparer.OrdinalIgnoreCase);
         var rightJoin = enumerable.RightJoin(inner, _ => _, _ => _.Key, (o, i) => $"{o}-{i.Value}");
         var rightJoinComparer = enumerable.RightJoin(inner, _ => _, _ => _.Key, (o, i) => $"{o}-{i.Value}", StringComparer.OrdinalIgnoreCase);
+        var joinTuple = enumerable.Join(inner, _ => _, _ => _.Key);
+        var joinTupleComparer = enumerable.Join(inner, _ => _, _ => _.Key, StringComparer.OrdinalIgnoreCase);
+        var leftJoinTuple = enumerable.LeftJoin(inner, _ => _, _ => _.Key);
+        var leftJoinTupleComparer = enumerable.LeftJoin(inner, _ => _, _ => _.Key, StringComparer.OrdinalIgnoreCase);
+        var rightJoinTuple = enumerable.RightJoin(inner, _ => _, _ => _.Key);
+        var rightJoinTupleComparer = enumerable.RightJoin(inner, _ => _, _ => _.Key, StringComparer.OrdinalIgnoreCase);
+        var fullJoinTuple = enumerable.FullJoin(inner, _ => _, _ => _.Key);
+        var fullJoinTupleComparer = enumerable.FullJoin(inner, _ => _, _ => _.Key, StringComparer.OrdinalIgnoreCase);
 #endif
     }
 
@@ -989,6 +1688,8 @@ class Consume
     void Queue_Methods()
     {
         var queue = new Queue<char>();
+        queue.TryPeek(out var ch1);
+        queue.TryDequeue(out var ch2);
         queue.EnsureCapacity(1);
         queue.TrimExcess(1);
         queue.TrimExcess();
@@ -1092,6 +1793,96 @@ class Consume
         var process = new Process();
         await process.WaitForExitAsync();
         process.Kill(true);
+
+        bool signaled = process.Signal(PosixSignal.SIGTERM);
+        ProcessExitStatus waitStatus = process.WaitForExitStatus();
+        bool waitExited = process.TryWaitForExitStatus(TimeSpan.FromSeconds(1), out ProcessExitStatus? waitExitStatus);
+        _ = waitExitStatus;
+        waitStatus = await process.WaitForExitStatusAsync();
+        waitStatus = await process.WaitForExitStatusAsync(CancellationToken.None);
+
+#if FeatureValueTuple
+        (string outText, string errText) = process.ReadAllText();
+        (outText, errText) = process.ReadAllText(TimeSpan.FromSeconds(1));
+        (outText, errText) = await process.ReadAllTextAsync();
+        (outText, errText) = await process.ReadAllTextAsync(CancellationToken.None);
+
+        (byte[] outBytes, byte[] errBytes) = process.ReadAllBytes();
+        (outBytes, errBytes) = process.ReadAllBytes(TimeSpan.FromSeconds(1));
+        (outBytes, errBytes) = await process.ReadAllBytesAsync();
+        (outBytes, errBytes) = await process.ReadAllBytesAsync(CancellationToken.None);
+#endif
+
+        foreach (ProcessOutputLine syncLine in process.ReadAllLines())
+        {
+            _ = syncLine.Content;
+            _ = syncLine.StandardError;
+        }
+
+        foreach (ProcessOutputLine syncLine in process.ReadAllLines(TimeSpan.FromSeconds(1)))
+        {
+            _ = syncLine.Content;
+        }
+
+#if FeatureAsyncInterfaces
+        await foreach (var line in process.ReadAllLinesAsync(CancellationToken.None))
+        {
+            _ = line.Content;
+            _ = line.StandardError;
+        }
+#endif
+
+        // arguments is IEnumerable<string> on net11, so a non-list sequence has to bind
+        IEnumerable<string> argumentSequence = new HashSet<string> { "a", "b" };
+        _ = Process.Run("notexists", argumentSequence);
+        _ = await Process.RunAsync("notexists", argumentSequence);
+        _ = Process.RunAndCaptureText("notexists", argumentSequence);
+        _ = await Process.RunAndCaptureTextAsync("notexists", argumentSequence);
+        _ = Process.StartAndForget("notexists", argumentSequence);
+
+        ProcessExitStatus status = Process.Run("notexists");
+        status = Process.Run("notexists", new[] { "a", "b" });
+        status = Process.Run("notexists", new[] { "a", "b" }, silent: true);
+        status = Process.Run("notexists", new[] { "a", "b" }, true, TimeSpan.FromSeconds(1));
+        status = Process.Run("notexists", new[] { "a", "b" }, timeout: TimeSpan.FromSeconds(1));
+        status = Process.Run(new ProcessStartInfo("notexists"));
+        status = Process.Run(new ProcessStartInfo("notexists"), TimeSpan.FromSeconds(1));
+        _ = status.Canceled;
+        _ = status.ExitCode;
+        _ = status.Signal;
+
+        status = await Process.RunAsync("notexists");
+        status = await Process.RunAsync("notexists", new[] { "a", "b" });
+        status = await Process.RunAsync("notexists", new[] { "a", "b" }, silent: true);
+        status = await Process.RunAsync("notexists", new[] { "a", "b" }, true, CancellationToken.None);
+        status = await Process.RunAsync("notexists", new[] { "a", "b" }, cancellationToken: CancellationToken.None);
+        status = await Process.RunAsync(new ProcessStartInfo("notexists"));
+        status = await Process.RunAsync(new ProcessStartInfo("notexists"), CancellationToken.None);
+
+        ProcessTextOutput output = Process.RunAndCaptureText("notexists");
+        output = Process.RunAndCaptureText("notexists", new[] { "a", "b" });
+        output = Process.RunAndCaptureText("notexists", new[] { "a", "b" }, TimeSpan.FromSeconds(1));
+        output = Process.RunAndCaptureText(new ProcessStartInfo("notexists"));
+        _ = output.ExitStatus;
+        _ = output.ProcessId;
+        _ = output.StandardError;
+        _ = output.StandardOutput;
+
+        output = await Process.RunAndCaptureTextAsync("notexists");
+        output = await Process.RunAndCaptureTextAsync("notexists", new[] { "a", "b" });
+        output = await Process.RunAndCaptureTextAsync("notexists", new[] { "a", "b" }, CancellationToken.None);
+        output = await Process.RunAndCaptureTextAsync(new ProcessStartInfo("notexists"));
+
+        int pid = Process.StartAndForget("notexists");
+        pid = Process.StartAndForget("notexists", new[] { "a", "b" });
+        pid = Process.StartAndForget(new ProcessStartInfo("notexists"));
+
+        _ = Process.TryGetProcessById(1, out Process? foundProcess);
+        _ = foundProcess;
+
+        ProcessOutputLine outputLine = new("text", standardError: false);
+        _ = outputLine.Content;
+        _ = outputLine.StandardError;
     }
 
     void ProcessStartInfo_Methods()
@@ -1133,6 +1924,13 @@ class Consume
         random.GetHexString(hexDest);
         var rndString = random.GetString("abc".AsSpan(), 10);
 #endif
+#if NET7_0_OR_GREATER
+        var nextByte = random.NextInteger<byte>();
+        var nextUInt128 = random.NextInteger(UInt128.MaxValue);
+        var nextBigInteger = random.NextInteger(BigInteger.MinusOne, BigInteger.One);
+        var nextHalf = random.NextBinaryFloat<Half>();
+        var nextNFloat = random.NextBinaryFloat<NFloat>();
+#endif
     }
 
 #if FeatureMemory
@@ -1159,6 +1957,13 @@ class Consume
         _ = readOnlySpan.LastIndexOfAnyExcept('a', 'b');
         _ = readOnlySpan.LastIndexOfAnyExcept('a', 'b', 'c');
         _ = readOnlySpan.LastIndexOfAnyExcept("ab".AsSpan());
+
+        bool containsAnyWhiteSpace = readOnlySpan.ContainsAnyWhiteSpace();
+        int indexOfAnyWhiteSpace = readOnlySpan.IndexOfAnyWhiteSpace();
+        int indexOfAnyExceptWhiteSpace = readOnlySpan.IndexOfAnyExceptWhiteSpace();
+        int lastIndexOfAnyWhiteSpace = readOnlySpan.LastIndexOfAnyWhiteSpace();
+        int lastIndexOfAnyExceptWhiteSpace = readOnlySpan.LastIndexOfAnyExceptWhiteSpace();
+
 #if FeatureValueTuple
         var split = readOnlySpan.Split('a');
         split = readOnlySpan.Split("a".AsSpan());
@@ -1197,6 +2002,18 @@ class Consume
     {
         var regex = new Regex("result");
         regex.IsMatch("value".AsSpan());
+        _ = regex.Count("value".AsSpan());
+        _ = regex.Count("value".AsSpan(), 0);
+        _ = Regex.Count("value".AsSpan(), "result");
+        _ = Regex.Count("value".AsSpan(), "result", RegexOptions.None);
+        _ = Regex.Count("value".AsSpan(), "result", RegexOptions.None, TimeSpan.FromSeconds(1));
+    }
+
+    void Capture_Methods()
+    {
+        var match = Regex.Match("value", "value");
+        ReadOnlySpan<char> span = match.ValueSpan;
+        _ = span.Length;
     }
 
 #endif
@@ -1285,6 +2102,14 @@ class Consume
         _ = span.LastIndexOfAnyExcept('a', 'b');
         _ = span.LastIndexOfAnyExcept('a', 'b', 'c');
         _ = span.LastIndexOfAnyExcept("ab".AsSpan());
+
+        ReadOnlySpan<int> readOnly = array;
+        _ = readOnly.Min();
+        _ = readOnly.Min(null);
+        _ = readOnly.Min(Comparer<int>.Default);
+        _ = readOnly.Max();
+        _ = readOnly.Max(null);
+        _ = readOnly.Max(Comparer<int>.Default);
     }
 
 #endif
@@ -1343,6 +2168,10 @@ class Consume
     void String_Methods()
     {
         var contains = "a b".Contains(' ');
+        var containsCharComparison = "a b".Contains(' ', StringComparison.Ordinal);
+        var containsStringComparison = "a b".Contains("B", StringComparison.OrdinalIgnoreCase);
+        var indexOfCharComparison = "a b".IndexOf('B', StringComparison.OrdinalIgnoreCase);
+        var hashCodeComparison = "a b".GetHashCode(StringComparison.OrdinalIgnoreCase);
         var endsWith = "value".EndsWith('a');
 
         var splitChar = "a b".Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -1359,6 +2188,34 @@ class Consume
         var lastIndexOfChar = "value".LastIndexOf('a', StringComparison.Ordinal);
         var lastIndexOfCharStart = "value".LastIndexOf('a', 3, StringComparison.Ordinal);
         var lastIndexOfCharStartCount = "value".LastIndexOf('a', 3, 2, StringComparison.Ordinal);
+
+#if NETCOREAPP3_0_OR_GREATER
+        var rune = new Rune('a');
+        var containsRune = "value".Contains(rune);
+        var containsRuneComparison = "value".Contains(rune, StringComparison.Ordinal);
+        var startsWithRune = "value".StartsWith(rune);
+        var startsWithRuneComparison = "value".StartsWith(rune, StringComparison.Ordinal);
+        var endsWithRune = "value".EndsWith(rune);
+        var endsWithRuneComparison = "value".EndsWith(rune, StringComparison.Ordinal);
+        var indexOfRune = "value".IndexOf(rune);
+        var indexOfRuneStart = "value".IndexOf(rune, 1);
+        var indexOfRuneStartCount = "value".IndexOf(rune, 1, 3);
+        var indexOfRuneComparison = "value".IndexOf(rune, StringComparison.Ordinal);
+        var indexOfRuneStartComparison = "value".IndexOf(rune, 1, StringComparison.Ordinal);
+        var indexOfRuneStartCountComparison = "value".IndexOf(rune, 1, 3, StringComparison.Ordinal);
+        var lastIndexOfRune = "value".LastIndexOf(rune);
+        var lastIndexOfRuneStart = "value".LastIndexOf(rune, 3);
+        var lastIndexOfRuneStartCount = "value".LastIndexOf(rune, 3, 2);
+        var lastIndexOfRuneComparison = "value".LastIndexOf(rune, StringComparison.Ordinal);
+        var lastIndexOfRuneStartComparison = "value".LastIndexOf(rune, 3, StringComparison.Ordinal);
+        var lastIndexOfRuneStartCountComparison = "value".LastIndexOf(rune, 3, 2, StringComparison.Ordinal);
+        var replaceRune = "value".Replace(rune, new Rune('A'));
+        var splitRune = "value".Split(rune, StringSplitOptions.RemoveEmptyEntries);
+        splitRune = "value".Split(rune, 2, StringSplitOptions.RemoveEmptyEntries);
+        var trimRune = "value".Trim(rune);
+        var trimStartRune = "value".TrimStart(rune);
+        var trimEndRune = "value".TrimEnd(rune);
+#endif
     }
 
 
@@ -1374,6 +2231,21 @@ class Consume
     void StringBuilder_Methods()
     {
         var builder = new StringBuilder("value");
+        var moved = StringBuilder.MoveChunks(builder);
+
+#if NETCOREAPP3_0_OR_GREATER
+        foreach (Rune rune in builder.EnumerateRunes())
+        {
+            _ = rune;
+        }
+
+        Rune runeAt = builder.GetRuneAt(0);
+        bool gotRune = builder.TryGetRuneAt(0, out Rune maybeRune);
+        _ = maybeRune;
+        builder.Replace(new Rune('v'), new Rune('V'));
+        builder.Replace(new Rune('v'), new Rune('V'), 0, 1);
+#endif
+
 #if FeatureMemory
         builder.Append("suffix".AsSpan());
         var targetSpan = new Span<char>(new char[1]);
@@ -1400,6 +2272,29 @@ class Consume
         new Task<int>(func).WaitAsync(CancellationToken.None);
         new Task<int>(func).WaitAsync(TimeSpan.Zero);
         new Task<int>(func).WaitAsync(TimeSpan.Zero, CancellationToken.None);
+        Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.None);
+        Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext);
+        Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+        Task.FromResult(0).ConfigureAwait(ConfigureAwaitOptions.None);
+        Task.FromResult(0).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext);
+        Task.FromResult(0).ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+    }
+
+    async Task Task_ConfigureAwait_Options_Methods()
+    {
+        var action = () => { };
+        var task = new Task(action);
+        await task.ConfigureAwait(ConfigureAwaitOptions.None);
+        await task.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext);
+        await task.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        await task.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+
+        var func = () => 0;
+        var genericTask = new Task<int>(func);
+        await genericTask.ConfigureAwait(ConfigureAwaitOptions.None);
+        await genericTask.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext);
+        await genericTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
     }
 
 #if FeatureMemory
@@ -1453,6 +2348,8 @@ class Consume
     void TaskCompletionSource_NonGeneric_Methods()
     {
         var tcs = new TaskCompletionSource();
+        tcs.SetFromTask(Task.CompletedTask);
+        var trySet = new TaskCompletionSource().TrySetFromTask(Task.CompletedTask);
     }
 
     void TaskCompletionSource_Generic_Methods()
@@ -1460,6 +2357,8 @@ class Consume
         var completionSource = new TaskCompletionSource<int>();
         var tokenSource = new CancellationTokenSource();
         completionSource.SetCanceled(tokenSource.Token);
+        completionSource.SetFromTask(Task.FromResult(1));
+        var trySet = new TaskCompletionSource<int>().TrySetFromTask(Task.FromResult(1));
     }
 
     void TimeSpan_Methods()
@@ -1471,9 +2370,28 @@ class Consume
         timeSpan = TimeSpan.FromHours(1, 30);
         timeSpan = TimeSpan.FromMinutes(1);
         timeSpan = TimeSpan.FromMinutes(1, 30);
+        timeSpan = TimeSpan.FromDays(1, 2, 3L, 4L, 5L, 6L);
+        timeSpan = TimeSpan.FromHours(1, 2L, 3L, 4L, 5L);
+        timeSpan = TimeSpan.FromMinutes(1L, 2L, 3L, 4L);
         timeSpan = TimeSpan.FromSeconds(1L);
         timeSpan = TimeSpan.FromSeconds(1L, 500L);
         timeSpan = TimeSpan.FromMicroseconds(1000L);
+
+        int hoursPerDay = TimeSpan.HoursPerDay;
+        long microsecondsPerDay = TimeSpan.MicrosecondsPerDay;
+        long microsecondsPerHour = TimeSpan.MicrosecondsPerHour;
+        long microsecondsPerMillisecond = TimeSpan.MicrosecondsPerMillisecond;
+        long microsecondsPerMinute = TimeSpan.MicrosecondsPerMinute;
+        long microsecondsPerSecond = TimeSpan.MicrosecondsPerSecond;
+        long millisecondsPerDay = TimeSpan.MillisecondsPerDay;
+        long millisecondsPerHour = TimeSpan.MillisecondsPerHour;
+        long millisecondsPerMinute = TimeSpan.MillisecondsPerMinute;
+        long millisecondsPerSecond = TimeSpan.MillisecondsPerSecond;
+        long minutesPerDay = TimeSpan.MinutesPerDay;
+        long minutesPerHour = TimeSpan.MinutesPerHour;
+        long secondsPerDay = TimeSpan.SecondsPerDay;
+        long secondsPerHour = TimeSpan.SecondsPerHour;
+        long secondsPerMinute = TimeSpan.SecondsPerMinute;
     }
 
     async Task TextWriter_Methods()
@@ -1485,12 +2403,14 @@ class Consume
         await target.WriteAsync("a", CancellationToken.None);
         await target.WriteLineAsync(CancellationToken.None);
         await target.WriteLineAsync("a", CancellationToken.None);
-#if FeatureMemory && FeatureValueTask
+#if FeatureMemory
         target.WriteLine("a".AsSpan());
         target.Write("a".AsSpan());
         var memory = "a".AsMemory();
-        await target.WriteLineAsync(memory);
-        await target.WriteAsync(memory);
+        Task writeLineMemory = target.WriteLineAsync(memory);
+        Task writeMemory = target.WriteAsync(memory);
+        writeLineMemory = target.WriteLineAsync(memory, CancellationToken.None);
+        writeMemory = target.WriteAsync(memory, CancellationToken.None);
 #endif
     }
 
@@ -1499,6 +2419,7 @@ class Consume
         var result = typeof(List<string>).IsAssignableTo(typeof(string));
         result = typeof(List<string>).IsAssignableTo(null);
         result = typeof(string).IsGenericMethodParameter;
+        var underlying = typeof(int?).GetNullableUnderlyingType();
         var member = typeof(string).GetMemberWithSameMetadataDefinitionAs(info);
     }
 
@@ -1579,9 +2500,7 @@ class Consume
     void ZipArchiveEntry_Methods(ZipArchive zip, ZipArchiveEntry entry)
     {
         entry.Open(FileAccess.Read);
-#if FeatureValueTask
         entry.OpenAsync(FileAccess.Read);
-#endif
         entry.OpenAsync();
         zip.CreateEntryFromFile("file.txt", "entry.txt");
         zip.CreateEntryFromFile("file.txt", "entry.txt", CompressionLevel.Optimal);

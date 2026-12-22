@@ -40,12 +40,8 @@ static class SHA384Polyfill
 		/// <summary>
 		/// Asynchronously computes the hash of a stream using the SHA-384 algorithm.
 		/// </summary>
-		public static ValueTask<byte[]> HashDataAsync(Stream source, CancellationToken cancellationToken = default)
-		{
-			cancellationToken.ThrowIfCancellationRequested();
-			using var hasher = SHA384.Create();
-			return new(hasher.ComputeHash(source));
-		}
+		public static ValueTask<byte[]> HashDataAsync(Stream source, CancellationToken cancellationToken = default) =>
+			new(Polyfill.HashStreamAsync(SHA384.Create(), source, cancellationToken));
 #endif
 #if FeatureMemory
 		/// <summary>
@@ -63,28 +59,22 @@ static class SHA384Polyfill
 		public static byte[] HashData(ReadOnlySpan<byte> source)
 		{
 			using var hasher = SHA384.Create();
-			return hasher.ComputeHash(source.ToArray());
+			return Polyfill.HashSpan(hasher, source);
 		}
 #if FeatureValueTask
 		/// <summary>
 		/// Asynchronously computes the hash of a stream using the SHA-384 algorithm.
 		/// </summary>
-		public static ValueTask<int> HashDataAsync(Stream source, Memory<byte> destination, CancellationToken cancellationToken = default)
-		{
-			cancellationToken.ThrowIfCancellationRequested();
-			var hash = HashData(source);
-			hash.CopyTo(destination);
-			return new(hash.Length);
-		}
+		public static ValueTask<int> HashDataAsync(Stream source, Memory<byte> destination, CancellationToken cancellationToken = default) =>
+			new(Polyfill.HashStreamAsync(SHA384.Create(), source, destination, cancellationToken));
 #endif
 		/// <summary>
 		/// Computes the hash of data using the SHA-384 algorithm.
 		/// </summary>
 		public static int HashData(ReadOnlySpan<byte> source, Span<byte> destination)
 		{
-			var hash = HashData(source);
-			hash.CopyTo(destination);
-			return hash.Length;
+			using var hasher = SHA384.Create();
+			return Polyfill.HashSpan(hasher, source, destination);
 		}
 		/// <summary>
 		/// Attempts to compute the hash of data using the SHA-384 algorithm.
@@ -92,15 +82,7 @@ static class SHA384Polyfill
 		public static bool TryHashData(ReadOnlySpan<byte> source, Span<byte> destination, out int bytesWritten)
 		{
 			using var hasher = SHA384.Create();
-			var hash = hasher.ComputeHash(source.ToArray());
-			if (destination.Length < hash.Length)
-			{
-				bytesWritten = 0;
-				return false;
-			}
-			hash.CopyTo(destination);
-			bytesWritten = hash.Length;
-			return true;
+			return Polyfill.TryHashSpan(hasher, source, destination, out bytesWritten);
 		}
 #endif
 	}

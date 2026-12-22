@@ -3,8 +3,6 @@
 namespace Polyfills;
 using System;
 using System.Text;
-using System.IO;
-using System.Runtime.CompilerServices;
 static partial class Polyfill
 {
 	/// <summary>
@@ -51,4 +49,47 @@ static partial class Polyfill
 	/// </summary>
 	public static int LastIndexOf(this string target, char value, int startIndex, int count, StringComparison comparisonType) =>
 		target.LastIndexOf(value.ToString(), startIndex, count, comparisonType);
+	/// <summary>
+	/// Returns a copy of this string converted to lowercase using ordinal casing rules.
+	/// </summary>
+	public static string ToLowerOrdinal(this string target)
+	{
+		if (IsAsciiString(target))
+		{
+			return target.ToLowerInvariant();
+		}
+		return ToOrdinalCase(target, toUpper: false);
+	}
+	/// <summary>
+	/// Returns a copy of this string converted to uppercase using ordinal casing rules.
+	/// </summary>
+	public static string ToUpperOrdinal(this string target)
+	{
+		if (IsAsciiString(target))
+		{
+			return target.ToUpperInvariant();
+		}
+		return ToOrdinalCase(target, toUpper: true);
+	}
+	static bool IsAsciiString(string value)
+	{
+		foreach (var current in value)
+		{
+			if (current > '\u007F')
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+	static string ToOrdinalCase(string target, bool toUpper)
+	{
+		if (target.Length == 0)
+		{
+			return target;
+		}
+		var chars = target.ToCharArray();
+		ToOrdinalCase(chars, toUpper);
+		return new(chars);
+	}
 }

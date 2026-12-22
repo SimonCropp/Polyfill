@@ -4,6 +4,75 @@ using System.IO.Compression;
 partial class PolyfillTests
 {
     [Test]
+    public async Task ZipFile_ExtractToDirectory_Overwrite_PreservesExistingFiles()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "polyfill_zip_" + Guid.NewGuid().ToString("N"));
+        var zipPath = Path.Combine(root, "archive.zip");
+        var destination = Path.Combine(root, "dest");
+        Directory.CreateDirectory(root);
+        Directory.CreateDirectory(destination);
+        try
+        {
+            using (var archive = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+            using (var writer = new StreamWriter(archive.CreateEntry("a.txt").Open()))
+            {
+                writer.Write("from-archive");
+            }
+
+            File.WriteAllText(Path.Combine(destination, "preexisting.txt"), "keep-me");
+            File.WriteAllText(Path.Combine(destination, "a.txt"), "old");
+
+            await ZipFile.ExtractToDirectoryAsync(zipPath, destination, overwriteFiles: true);
+
+            // Pre-existing file not in the archive is preserved; archive file is overwritten.
+            await Assert.That(File.Exists(Path.Combine(destination, "preexisting.txt"))).IsTrue();
+            await Assert.That(File.ReadAllText(Path.Combine(destination, "preexisting.txt"))).IsEqualTo("keep-me");
+            await Assert.That(File.ReadAllText(Path.Combine(destination, "a.txt"))).IsEqualTo("from-archive");
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Test]
+    public async Task ZipArchive_ExtractToDirectory_Overwrite_CreatesSubdirectories()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "polyfill_zip_" + Guid.NewGuid().ToString("N"));
+        var zipPath = Path.Combine(root, "archive.zip");
+        var destination = Path.Combine(root, "dest");
+        Directory.CreateDirectory(root);
+        try
+        {
+            // entries in nested directories, with no explicit entries for the directories themselves
+            using (var archive = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+            {
+                foreach (var name in new[] {"root.txt", "sub/file.txt", "a/b/c.txt"})
+                {
+                    using var writer = new StreamWriter(archive.CreateEntry(name).Open());
+                    writer.Write("content of " + name);
+                }
+            }
+
+            Directory.CreateDirectory(Path.Combine(destination, "sub"));
+            File.WriteAllText(Path.Combine(destination, "sub", "file.txt"), "old");
+
+            using (var archive = ZipFile.OpenRead(zipPath))
+            {
+                archive.ExtractToDirectory(destination, overwriteFiles: true);
+            }
+
+            await Assert.That(File.ReadAllText(Path.Combine(destination, "root.txt"))).IsEqualTo("content of root.txt");
+            await Assert.That(File.ReadAllText(Path.Combine(destination, "sub", "file.txt"))).IsEqualTo("content of sub/file.txt");
+            await Assert.That(File.ReadAllText(Path.Combine(destination, "a", "b", "c.txt"))).IsEqualTo("content of a/b/c.txt");
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Test]
     public async Task ZipArchiveEntry_Open_WithFileAccess()
     {
         using var memStream = new MemoryStream();
@@ -26,7 +95,6 @@ partial class PolyfillTests
         await Assert.That(result).IsEqualTo("content");
     }
 
-#if FeatureValueTask
     [Test]
     public async Task ZipArchiveEntry_OpenAsync_WithFileAccess()
     {
@@ -45,12 +113,13 @@ partial class PolyfillTests
         using var readArchive = new ZipArchive(memStream, ZipArchiveMode.Read);
         var readEntry = readArchive.Entries[0];
 
-        using var readStream = await readEntry.OpenAsync(FileAccess.Read);
+        // typed as Task<Stream> so the test fails to compile if the polyfill drifts from the BCL return type
+        Task<Stream> openTask = readEntry.OpenAsync(FileAccess.Read);
+        using var readStream = await openTask;
         using var reader = new StreamReader(readStream);
         var result = await reader.ReadToEndAsync();
         await Assert.That(result).IsEqualTo("content");
     }
-#endif
 
     [Test]
     public async Task ExtractToDirectory_Extracts_All_Entries()

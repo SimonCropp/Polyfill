@@ -2,6 +2,7 @@
 #pragma warning disable
 namespace Polyfills;
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Linq;
@@ -25,10 +26,18 @@ static partial class Polyfill
 	/// <summary>
 	/// Searches for the MemberInfo on the current Type that matches the specified MemberInfo.
 	/// </summary>
+	[UnconditionalSuppressMessage(
+		"ReflectionAnalysis",
+		"IL2070:UnrecognizedReflectionPattern",
+		Justification = "This is finding the MemberInfo with the same MetadataToken as specified MemberInfo. If the specified MemberInfo exists and wasn't trimmed, then the current Type's MemberInfo couldn't have been trimmed.")]
 	public static MemberInfo GetMemberWithSameMetadataDefinitionAs(
 		this Type type,
 		MemberInfo member)
 	{
+		if (member is null)
+		{
+			throw new ArgumentNullException(nameof(member));
+		}
 		const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
 		foreach (var info in type.GetMembers(all))
 		{
@@ -37,6 +46,6 @@ static partial class Polyfill
 				return info;
 			}
 		}
-		throw new MissingMemberException(type.FullName, member.Name);
+		throw new ArgumentException($"A MemberInfo that matches '{member.Name}' could not be found.", nameof(member));
 	}
 }

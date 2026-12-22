@@ -127,6 +127,10 @@ sealed class ZLibStream : Stream
 
         ReadHeader();
 
+        // Note: unlike the BCL ZLibStream, the trailing Adler-32 checksum is not validated on
+        // decompression. The payload is still inflated correctly, but a corrupted checksum is not
+        // detected (the BCL throws InvalidDataException). Reliable validation is not achievable on
+        // top of DeflateStream, which may buffer past the end of the deflate payload.
         return deflateStream!.Read(buffer, offset, count);
     }
 
@@ -303,13 +307,25 @@ sealed class ZLibStream : Stream
     void UpdateAdler32(byte[] buffer, int offset, int count)
     {
         const uint modAdler = 65521;
+        // The largest number of bytes that can be summed, starting from a and b both below modAdler,
+        // before b can overflow a uint (NMAX in zlib). Reducing once per block rather than once per
+        // byte gives the same checksum.
+        const int maxDeferred = 5552;
         var a = adler32 & 0xFFFF;
         var b = (adler32 >> 16) & 0xFFFF;
 
-        for (var i = offset; i < offset + count; i++)
+        var end = offset + count;
+        while (offset < end)
         {
-            a = (a + buffer[i]) % modAdler;
-            b = (b + a) % modAdler;
+            var blockEnd = offset + Math.Min(end - offset, maxDeferred);
+            for (; offset < blockEnd; offset++)
+            {
+                a += buffer[offset];
+                b += a;
+            }
+
+            a %= modAdler;
+            b %= modAdler;
         }
 
         adler32 = (b << 16) | a;

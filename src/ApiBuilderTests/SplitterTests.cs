@@ -591,6 +591,59 @@ public class SplitterTests
         await Assert.That(Splitter.AllKnownFrameworkSymbols.Contains("NETCOREAPP")).IsTrue();
     }
 
+    // A misspelt framework symbol (for example NETSTANDARD2 instead of NETSTANDARD2_0) is never
+    // defined, so the condition it appears in silently evaluates the wrong way on every framework.
+    // Symbols for a framework newer than any targeted one (NET{n}_0_OR_GREATER) are allowed, since
+    // they are legitimately used to guard APIs that are announced but not yet shipped.
+    [Test]
+    public async Task SourceFiles_UseOnlyKnownFrameworkSymbols()
+    {
+        var polyfillDir = Path.Combine(ProjectFiles.SolutionDirectory, "Polyfill");
+        var unknown = new List<string>();
+        foreach (var file in Directory.EnumerateFiles(polyfillDir, "*.cs", SearchOption.AllDirectories))
+        {
+            var relative = Path.GetRelativePath(polyfillDir, file).Replace('\\', '/');
+            if (relative.StartsWith("bin/") || relative.StartsWith("obj/"))
+            {
+                continue;
+            }
+
+            foreach (var line in File.ReadLines(file))
+            {
+                var trimmed = line.TrimStart();
+                if (!trimmed.StartsWith("#if ") && !trimmed.StartsWith("#elif "))
+                {
+                    continue;
+                }
+
+                foreach (Match match in Regex.Matches(trimmed, @"\bNET[A-Z0-9_]*\b"))
+                {
+                    var symbol = match.Value;
+                    if (Splitter.AllKnownFrameworkSymbols.Contains(symbol) ||
+                        IsFutureFramework(symbol))
+                    {
+                        continue;
+                    }
+
+                    unknown.Add($"{relative}: {symbol}");
+                }
+            }
+        }
+
+        await Assert.That(unknown).IsEmpty();
+
+        static bool IsFutureFramework(string symbol)
+        {
+            var match = Regex.Match(symbol, @"^NET(\d+)_0_OR_GREATER$");
+            if (!match.Success)
+            {
+                return false;
+            }
+
+            return !Splitter.AllKnownFrameworkSymbols.Contains($"NET{match.Groups[1].Value}_0");
+        }
+    }
+
     [Test]
     public async Task FeatureSymbols_NotInKnownSymbols()
     {
@@ -599,6 +652,7 @@ public class SplitterTests
         await Assert.That(Splitter.AllKnownFrameworkSymbols.Contains("FeatureValueTask")).IsFalse();
         await Assert.That(Splitter.AllKnownFrameworkSymbols.Contains("FeatureHttp")).IsFalse();
         await Assert.That(Splitter.AllKnownFrameworkSymbols.Contains("FeatureCompression")).IsFalse();
+        await Assert.That(Splitter.AllKnownFrameworkSymbols.Contains("FeatureNumerics")).IsFalse();
         await Assert.That(Splitter.AllKnownFrameworkSymbols.Contains("PolyPublic")).IsFalse();
         await Assert.That(Splitter.AllKnownFrameworkSymbols.Contains("PolyEnsure")).IsFalse();
         await Assert.That(Splitter.AllKnownFrameworkSymbols.Contains("PolyUseEmbeddedAttribute")).IsFalse();
@@ -1091,6 +1145,125 @@ public class SplitterTests
         await Assert.That(forwardedToLines[0]).Contains("String");
         await Assert.That(forwardedToLines[1]).Contains("Int32");
         await Assert.That(forwardedToLines[2]).Contains("Boolean");
+    }
+
+    [Test]
+    public async Task ExtractTypeForwards_KeepsPreservedGuard()
+    {
+        // Same shape as Base64Url.cs: the forward must stay excluded when the consumer references Microsoft.Bcl.Memory
+        var source = """
+            #if FeatureMemory && !RefsBclMemory
+            #if !NET9_0_OR_GREATER
+            namespace System.Buffers.Text;
+            static class Base64Url { }
+            #else
+            [assembly: System.Runtime.CompilerServices.TypeForwardedTo(typeof(System.Buffers.Text.Base64Url))]
+            #endif
+            #endif
+            """;
+
+        var lines = Splitter.ProcessFile(source, Splitter.GetPreprocessorSymbolsForFramework("net9.0"));
+        var (remaining, forwards) = Splitter.ExtractTypeForwards(lines);
+        remaining = Splitter.RemoveEmptyConditionalBlocks(remaining);
+
+        await Assert.That(forwards.Count).IsEqualTo(1);
+        await Assert.That(forwards[0].Guard).IsEqualTo("FeatureMemory && !RefsBclMemory");
+        await Assert.That(forwards[0].Line).IsEqualTo("[assembly: System.Runtime.CompilerServices.TypeForwardedTo(typeof(System.Buffers.Text.Base64Url))]");
+        await Assert.That(remaining.Count).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task ExtractTypeForwards_UnguardedHasNullGuard()
+    {
+        var lines = new List<string>
+        {
+            "[assembly: System.Runtime.CompilerServices.TypeForwardedTo(typeof(System.String))]"
+        };
+
+        var (remaining, forwards) = Splitter.ExtractTypeForwards(lines);
+
+        await Assert.That(forwards.Count).IsEqualTo(1);
+        await Assert.That(forwards[0].Guard).IsNull();
+        await Assert.That(remaining.Count).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task ExtractTypeForwards_NegatesEarlierBranches()
+    {
+        var lines = new List<string>
+        {
+            "#if FeatureA",
+            "class InA { }",
+            "#elif FeatureB || FeatureC",
+            "[assembly: System.Runtime.CompilerServices.TypeForwardedTo(typeof(System.String))]",
+            "#else",
+            "[assembly: System.Runtime.CompilerServices.TypeForwardedTo(typeof(System.Int32))]",
+            "#endif",
+            "#if !FeatureD",
+            "#if FeatureE",
+            "class InE { }",
+            "#else",
+            "[assembly: System.Runtime.CompilerServices.TypeForwardedTo(typeof(System.Boolean))]",
+            "#endif",
+            "#endif"
+        };
+
+        var (remaining, forwards) = Splitter.ExtractTypeForwards(lines);
+
+        await Assert.That(forwards.Count).IsEqualTo(3);
+        await Assert.That(forwards[0].Guard).IsEqualTo("!FeatureA && (FeatureB || FeatureC)");
+        await Assert.That(forwards[1].Guard).IsEqualTo("!FeatureA && !(FeatureB || FeatureC)");
+        await Assert.That(forwards[2].Guard).IsEqualTo("!FeatureD && !FeatureE");
+        var remainingText = string.Join("\n", remaining);
+        await Assert.That(remainingText).DoesNotContain("TypeForwardedTo");
+        await Assert.That(remainingText).Contains("class InA { }");
+        await Assert.That(remainingText).Contains("class InE { }");
+    }
+
+    [Test]
+    public async Task BuildTypeForwardedsLines_GroupsByGuard()
+    {
+        var forwards = new List<Splitter.TypeForward>
+        {
+            new("[assembly: System.Runtime.CompilerServices.TypeForwardedTo(typeof(A))]", "FeatureMemory"),
+            new("[assembly: System.Runtime.CompilerServices.TypeForwardedTo(typeof(B))]", null),
+            new("[assembly: System.Runtime.CompilerServices.TypeForwardedTo(typeof(C))]", "FeatureMemory && !RefsBclMemory"),
+            new("[assembly: System.Runtime.CompilerServices.TypeForwardedTo(typeof(D))]", "FeatureMemory"),
+            new("[assembly: System.Runtime.CompilerServices.TypeForwardedTo(typeof(E))]", null)
+        };
+
+        var lines = Splitter.BuildTypeForwardedsLines(forwards);
+
+        await Assert.That(string.Join("\n", lines)).IsEqualTo(
+            """
+            // <auto-generated />
+            #pragma warning disable
+            using System.Runtime.CompilerServices;
+            [assembly: TypeForwardedTo(typeof(B))]
+            [assembly: TypeForwardedTo(typeof(E))]
+            #if FeatureMemory
+            [assembly: TypeForwardedTo(typeof(A))]
+            [assembly: TypeForwardedTo(typeof(D))]
+            #endif
+            #if FeatureMemory && !RefsBclMemory
+            [assembly: TypeForwardedTo(typeof(C))]
+            #endif
+            """);
+    }
+
+    [Test]
+    public async Task TypeForwardeds_Net9_Base64UrlKeepsBclMemoryGuard()
+    {
+        // Microsoft.Bcl.Memory 11 has no net9.0 build, so on net9.0 its netstandard2.1 Base64Url clashes with the
+        // in-box one. The forward must be excluded when RefsBclMemory is defined, as it is in Base64Url.cs.
+        var path = Path.Combine(Splitter.SplitOutputDir, "net9.0", "TypeForwardeds.cs");
+        var lines = (await File.ReadAllLinesAsync(path)).ToList();
+
+        var index = lines.FindIndex(_ => _.Contains("typeof(System.Buffers.Text.Base64Url)"));
+        await Assert.That(index).IsGreaterThan(0);
+
+        var guard = lines.Take(index).LastOrDefault(_ => _.StartsWith("#if ") || _ == "#endif");
+        await Assert.That(guard).IsEqualTo("#if FeatureMemory && !RefsBclMemory");
     }
 
     [Test]

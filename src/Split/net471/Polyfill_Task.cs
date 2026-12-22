@@ -2,6 +2,7 @@
 #pragma warning disable
 namespace Polyfills;
 using System;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 static partial class Polyfill
@@ -34,7 +35,7 @@ static partial class Polyfill
 		}
 		if (cancellationToken.IsCancellationRequested)
 		{
-			await Task.FromCanceled(cancellationToken);
+			await Task.FromCanceled(cancellationToken).ConfigureAwait(false);
 		}
 		if (timeout == TimeSpan.Zero)
 		{
@@ -50,7 +51,7 @@ static partial class Polyfill
 			{
 				if (cancellationToken.IsCancellationRequested)
 				{
-					await Task.FromCanceled(cancellationToken);
+					await Task.FromCanceled(cancellationToken).ConfigureAwait(false);
 				}
 				throw new TimeoutException();
 			}
@@ -79,7 +80,52 @@ static partial class Polyfill
 		TimeSpan timeout,
 		CancellationToken cancellationToken)
 	{
-		await ((Task) target).WaitAsync(timeout, cancellationToken);
+		await ((Task) target).WaitAsync(timeout, cancellationToken).ConfigureAwait(false);
 		return target.Result;
+	}
+	/// <summary>Configures an awaiter used to await this <see cref="Task"/>.</summary>
+	public static ConfiguredTaskAwaitable ConfigureAwait(this Task target, ConfigureAwaitOptions options)
+	{
+		if ((options & ~(ConfigureAwaitOptions.ContinueOnCapturedContext |
+						 ConfigureAwaitOptions.SuppressThrowing |
+						 ConfigureAwaitOptions.ForceYielding)) != 0)
+		{
+			throw new ArgumentOutOfRangeException(nameof(options));
+		}
+		var task = target;
+		if ((options & ConfigureAwaitOptions.ForceYielding) != 0)
+		{
+			var inner = task;
+			task = Task.Run(() => inner);
+		}
+		if ((options & ConfigureAwaitOptions.SuppressThrowing) != 0)
+		{
+			task = task.ContinueWith(
+				static antecedent => { _ = antecedent.Exception; },
+				CancellationToken.None,
+				TaskContinuationOptions.ExecuteSynchronously,
+				TaskScheduler.Default);
+		}
+		return task.ConfigureAwait(
+			(options & ConfigureAwaitOptions.ContinueOnCapturedContext) != 0);
+	}
+	/// <summary>Configures an awaiter used to await this <see cref="Task{TResult}"/>.</summary>
+	public static ConfiguredTaskAwaitable<TResult> ConfigureAwait<TResult>(
+		this Task<TResult> target,
+		ConfigureAwaitOptions options)
+	{
+		if ((options & ~(ConfigureAwaitOptions.ContinueOnCapturedContext |
+						 ConfigureAwaitOptions.ForceYielding)) != 0)
+		{
+			throw new ArgumentOutOfRangeException(nameof(options));
+		}
+		var task = target;
+		if ((options & ConfigureAwaitOptions.ForceYielding) != 0)
+		{
+			var inner = task;
+			task = Task.Run(() => inner);
+		}
+		return task.ConfigureAwait(
+			(options & ConfigureAwaitOptions.ContinueOnCapturedContext) != 0);
 	}
 }

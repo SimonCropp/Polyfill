@@ -1,0 +1,13 @@
+{
+  "sdk": {
+    "version": "11.0.101",
+    "allowPrerelease": true,
+    "rollForward": "latestFeature"
+  },
+  "msbuild-sdks": {
+    "MSBuild.Sdk.Extras": "3.0.44"
+  },
+  "test": {
+    "runner": "Microsoft.Testing.Platform"
+  }
+}

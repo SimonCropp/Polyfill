@@ -16,7 +16,7 @@ A TUnit test project that verifies all the APIs.
 
 ### NoRefsTests project
 
-Some features of Polyfill [require nuget references](/#references) to be enabled. The NoRefsTests project had none of those refecences and tests the subset of features that do not require references.
+Some features of Polyfill [require nuget references](/#references) to be enabled. The NoRefsTests project had none of those references and tests the subset of features that do not require references.
 
 
 ### PublicTests project
@@ -26,7 +26,7 @@ Polyfill supports [making all APIs public](#consuming-and-type-visibility). The 
 
 ### UnsafeTests project
 
-Some feature of Polyfill leverage unsafe code for better performance. For example `Append(this StringBuilder, ReadOnlySpan<char>)`. The UnsafeTests project tests this scenario vie enabling `<AllowUnsafeBlocks>True</AllowUnsafeBlocks>`.
+Some feature of Polyfill leverage unsafe code for better performance. For example `Append(this StringBuilder, ReadOnlySpan<char>)`. The UnsafeTests project tests this scenario via enabling `<AllowUnsafeBlocks>True</AllowUnsafeBlocks>`.
 
 
 ### Consume project
@@ -305,7 +305,7 @@ static partial class Polyfill
         {
             foreach (var chunk in builder.GetChunks())
             {
-                await target.WriteAsync(chunk, cancel);
+                await target.WriteAsync(chunk, cancel).ConfigureAwait(false);
             }
         }
 #else
@@ -315,51 +315,52 @@ static partial class Polyfill
 #endif
 
 #if !NETCOREAPP2_1_OR_GREATER && !NETSTANDARD2_1_OR_GREATER && FeatureMemory
-#if FeatureValueTask
 
     /// <summary>
     /// Asynchronously writes a character memory region to the stream.
     /// </summary>
     //Link: https://learn.microsoft.com/en-us/dotnet/api/system.io.textwriter.writeasync?view=net-11.0#system-io-textwriter-writeasync(system-readonlymemory((system-char))-system-threading-cancellationtoken)
-    public static ValueTask WriteAsync(
+    public static Task WriteAsync(
         this TextWriter target,
         ReadOnlyMemory<char> buffer,
         CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled(cancellationToken);
+        }
 
         if (!MemoryMarshal.TryGetArray(buffer, out var segment))
         {
             segment = new(buffer.ToArray());
         }
 
-        var task = target.WriteAsync(segment.Array!, segment.Offset, segment.Count)
+        return target.WriteAsync(segment.Array!, segment.Offset, segment.Count)
             .WaitAsync(cancellationToken);
-        return new(task);
     }
 
     /// <summary>
     /// Asynchronously writes the text representation of a character memory region to the stream, followed by a line terminator.
     /// </summary>
     //Link: https://learn.microsoft.com/en-us/dotnet/api/system.io.textwriter.writelineasync?view=net-11.0#system-io-textwriter-writelineasync(system-readonlymemory((system-char))-system-threading-cancellationtoken)
-    public static ValueTask WriteLineAsync(
+    public static Task WriteLineAsync(
         this TextWriter target,
         ReadOnlyMemory<char> buffer,
         CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled(cancellationToken);
+        }
 
         if (!MemoryMarshal.TryGetArray(buffer, out var segment))
         {
             segment = new(buffer.ToArray());
         }
 
-        var task = target.WriteLineAsync(segment.Array!, segment.Offset, segment.Count)
+        return target.WriteLineAsync(segment.Array!, segment.Offset, segment.Count)
             .WaitAsync(cancellationToken);
-        return new(task);
     }
-
-#endif
 
     /// <summary>
     /// Writes a character span to the text stream.
@@ -407,13 +408,13 @@ static partial class Polyfill
 #endif
 }
 ```
-<sup><a href='/src/Polyfill/Polyfill_TextWriter.cs#L1-L233' title='Snippet source file'>snippet source</a> | <a href='#snippet-Polyfill_TextWriter.cs' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/Polyfill/Polyfill_TextWriter.cs#L1-L234' title='Snippet source file'>snippet source</a> | <a href='#snippet-Polyfill_TextWriter.cs' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 
 ### Add a test
 
-Add a for the new API to the Tests project.
+Add a test for the new API to the Tests project.
 
 Extension method tests to `PolyfillTests_TYPE.cs` where `TYPE` is the type the method extending. So, for example, APIs that target `StreamWriter` go in `PolyfillTests_StreamWriter.cs`. For example:
 

@@ -9,6 +9,19 @@ insert_final_newline = true
 indent_size = 4
 charset = utf-8
 
+# Convention (not tool-enforced): line comments go on their own line directly above the code they
+# describe, never trailing at the end of a code line.
+
+# Verify.Playwright
+dotnet_diagnostic.VPW001.severity = error
+
+# ProjectFiles
+dotnet_diagnostic.PROJFILES006.severity = error
+dotnet_diagnostic.PROJFILES007.severity = error
+dotnet_diagnostic.PROJFILES008.severity = error
+dotnet_diagnostic.PROJFILES009.severity = error
+dotnet_diagnostic.PROJFILES010.severity = error
+
 # Redundant accessor body
 resharper_redundant_accessor_body_highlighting = error
 
@@ -39,11 +52,26 @@ resharper_replace_with_single_call_to_first_or_default_highlighting = error
 # Replace with single call to Any(..)
 resharper_replace_with_single_call_to_any_highlighting = error
 
+# Convert into method group
+resharper_convert_closure_to_method_group_highlighting = error
+
 # Simplify negative equality expression
 resharper_negative_equality_expression_highlighting = error
 
 # Replace with single call to Count(..)
 resharper_replace_with_single_call_to_count_highlighting = error
+
+# Cast expression can be replaced with explicit type arguments
+resharper_can_replace_cast_with_type_argument_highlighting = error
+
+# Cast expression can be replaced with simplified type arguments
+resharper_can_replace_cast_with_shorter_type_argument_highlighting = error
+
+# Cast expression can be replaced with explicit variable type
+resharper_can_replace_cast_with_variable_type_highlighting = error
+
+# Cast expression can be replaced with lambda return type
+resharper_can_replace_cast_with_lambda_return_type_highlighting = error
 
 # Declare types in namespaces
 dotnet_diagnostic.CA1050.severity = none
@@ -232,6 +260,10 @@ resharper_arrange_redundant_parentheses_highlighting = error
 resharper_arrange_static_member_qualifier_highlighting = error
 resharper_arrange_this_qualifier_highlighting = error
 resharper_arrange_type_member_modifiers_highlighting = none
+resharper_arrange_type_modifiers_highlighting = none
+# Do not require an explicit internal/private modifier on types and members ("missing 'internal' modifier")
+csharp_default_internal_modifier = implicit
+csharp_default_private_modifier = implicit
 resharper_built_in_type_reference_style_for_member_access_highlighting = hint
 resharper_built_in_type_reference_style_highlighting = hint
 resharper_check_namespace_highlighting = none
@@ -242,6 +274,7 @@ resharper_merge_into_pattern_highlighting = error
 resharper_method_has_async_overload_highlighting = warning
 # because stop rider giving errors before source generators have run
 resharper_partial_type_with_single_part_highlighting = warning
+resharper_redundant_argument_default_value_highlighting = error
 resharper_redundant_base_qualifier_highlighting = warning
 resharper_redundant_cast_highlighting = error
 resharper_redundant_empty_object_creation_argument_list_highlighting = error
@@ -251,6 +284,7 @@ resharper_redundant_suppress_nullable_warning_expression_highlighting = error
 resharper_redundant_using_directive_highlighting = error
 resharper_redundant_verbatim_string_prefix_highlighting = error
 resharper_redundant_lambda_signature_parentheses_highlighting = error
+resharper_redundant_lambda_parameter_type_highlighting = error
 resharper_replace_substring_with_range_indexer_highlighting = warning
 resharper_suggest_var_or_type_built_in_types_highlighting = error
 resharper_suggest_var_or_type_elsewhere_highlighting = error
@@ -278,6 +312,7 @@ dotnet_style_collection_initializer = true:error
 dotnet_style_coalesce_expression = false:error
 dotnet_style_null_propagation = true:error
 dotnet_style_explicit_tuple_names = true:error
+dotnet_style_prefer_compound_assignment = true:error
 
 # Use collection expression syntax
 resharper_use_collection_expression_highlighting = error
@@ -320,9 +355,12 @@ resharper_wrap_after_dot_in_method_calls = false
 resharper_wrap_before_binary_pattern_op = false
 resharper_wrap_object_and_collection_initializer_style = chop_always
 resharper_place_simple_initializer_on_single_line = false
+resharper_wrap_lines = false
 
 # space
 resharper_space_around_lambda_arrow = true
+csharp_space_after_cast = true
+resharper_space_within_single_line_array_initializer_braces = false
 
 dotnet_style_require_accessibility_modifiers = never:error
 resharper_place_type_constraints_on_same_line = false
@@ -353,6 +391,13 @@ resharper_redundant_extends_list_entry_highlighting = error
 
 resharper_redundant_type_arguments_inside_nameof_highlighting = error
 
+# Never suggest returning a ternary: return one value from an if and the other after it
+dotnet_style_prefer_conditional_expression_over_return = false:none
+dotnet_style_prefer_conditional_expression_over_assignment = false:none
+resharper_convert_if_statement_to_conditional_ternary_expression_highlighting = none
+resharper_convert_conditional_ternary_expression_to_switch_expression_highlighting = none
+resharper_convert_if_statement_to_return_statement_highlighting = none
+
 # Xml files
 [*.{xml,config,nuspec,resx,vsixmanifest,csproj,targets,props,fsproj}]
 indent_size = 2
@@ -365,7 +410,7 @@ ij_xml_space_inside_empty_tag = true
 indent_size = 2
 
 # Verify settings
-[*.{received,verified}.{txt,xml,json,md,sql,csv,html,htm,nuspec,rels}]
+[*.{received,verified}.{txt,xml,json,md,mdx,yml,sql,csv,html,htm,nuspec,rels}]
 charset = utf-8-bom
 end_of_line = lf
 indent_size = unset
@@ -373,3 +418,7 @@ indent_style = unset
 insert_final_newline = false
 tab_width = unset
 trim_trailing_whitespace = false
+
+[*.{received,verified}.{html,json}]
+indent_size = 2
+indent_style = space

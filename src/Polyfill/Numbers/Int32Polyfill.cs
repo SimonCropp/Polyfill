@@ -1,4 +1,4 @@
-#if !NET8_0_OR_GREATER
+#if !NET11_0_OR_GREATER
 
 namespace Polyfills;
 
@@ -11,6 +11,7 @@ static partial class Polyfill
 {
     extension(int)
     {
+#if !NET8_0_OR_GREATER
 #if !NET7_0_OR_GREATER
 
         /// <summary>
@@ -74,11 +75,53 @@ static partial class Polyfill
         /// </summary>
         //Link: https://learn.microsoft.com/en-us/dotnet/api/system.int32.tryparse?view=net-11.0#system-int32-tryparse(system-readonlyspan((system-char))-system-iformatprovider-system-int32@)
         public static bool TryParse(ReadOnlySpan<char> s, IFormatProvider? provider, out int result) =>
+#if NETCOREAPP2_1_OR_GREATER || NETSTANDARD2_1_OR_GREATER
+            int.TryParse(s, NumberStyles.Integer, provider, out result);
+#else
             int.TryParse(s.ToString(), NumberStyles.Integer, provider, out result);
-
 #endif
 
 #endif
+
+#endif
+#endif
+
+#if !NET9_0_OR_GREATER
+
+        /// <summary>
+        /// Produces the full product of two 32-bit numbers.
+        /// </summary>
+        //Link: https://learn.microsoft.com/en-us/dotnet/api/system.int32.bigmul?view=net-11.0
+        public static long BigMul(int left, int right) =>
+            (long) left * right;
+
+#endif
+
+        /// <summary>
+        /// Computes the base-10 logarithm of a value.
+        /// </summary>
+        //Link: https://learn.microsoft.com/en-us/dotnet/api/system.int32.log10?view=net-11.0
+        public static int Log10(int value)
+        {
+            if (value < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "value must be a non-negative number.");
+            }
+
+            return (int) Log10Core((ulong) value);
+        }
+    }
+
+    static int Log10Core(ulong value)
+    {
+        var result = 0;
+        while (value >= 10)
+        {
+            value /= 10;
+            result++;
+        }
+
+        return result;
     }
 }
 #endif

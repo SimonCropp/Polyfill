@@ -42,152 +42,87 @@ static class Base64Url
 		{
 			return string.Empty;
 		}
-		var base64 = Convert.ToBase64String(source.ToArray());
-		return ToBase64UrlString(base64);
+		var length = EncodedLength(source.Length);
+		if (length <= 128)
+		{
+			Span<char> buffer = stackalloc char[128];
+			buffer = buffer.Slice(0, length);
+			Encode(source, buffer);
+			return buffer.ToString();
+		}
+		var rented = ArrayPool<char>.Shared.Rent(length);
+		Encode(source, rented);
+		var result = new string(rented, 0, length);
+		ArrayPool<char>.Shared.Return(rented);
+		return result;
 	}
 	/// <summary>Encodes the span of binary data into UTF-16 encoded text represented as base-64-url.</summary>
 	public static int EncodeToChars(ReadOnlySpan<byte> source, Span<char> destination)
 	{
-		var encoded = EncodeToString(source);
-		if (encoded.Length > destination.Length)
+		var length = EncodedLength(source.Length);
+		if (length > destination.Length)
 		{
 			throw new ArgumentException("Destination is too small.", nameof(destination));
 		}
-		encoded.AsSpan().CopyTo(destination);
-		return encoded.Length;
+		Encode(source, destination);
+		return length;
 	}
 	/// <summary>Encodes the span of binary data into UTF-16 encoded text represented as base-64-url.</summary>
 	public static OperationStatus EncodeToChars(ReadOnlySpan<byte> source, Span<char> destination, out int bytesConsumed, out int charsWritten, bool isFinalBlock = true)
 	{
-		if (source.IsEmpty)
-		{
-			charsWritten = 0;
-			bytesConsumed = 0;
-			return OperationStatus.Done;
-		}
-		var completeGroups = source.Length / 3;
-		var remainingBytes = source.Length % 3;
-		if (!isFinalBlock)
-		{
-			var groupsWeCanFit = Math.Min(completeGroups, destination.Length / 4);
-			bytesConsumed = groupsWeCanFit * 3;
-			charsWritten = groupsWeCanFit * 4;
-			if (bytesConsumed > 0)
-			{
-				EncodeToString(source.Slice(0, bytesConsumed)).AsSpan().CopyTo(destination);
-			}
-			if (groupsWeCanFit < completeGroups)
-			{
-				return OperationStatus.DestinationTooSmall;
-			}
-			return remainingBytes > 0 ? OperationStatus.NeedMoreData : OperationStatus.Done;
-		}
-		var totalChars = GetEncodedLength(source.Length);
-		if (totalChars <= destination.Length)
-		{
-			EncodeToString(source).AsSpan().CopyTo(destination);
-			charsWritten = totalChars;
-			bytesConsumed = source.Length;
-			return OperationStatus.Done;
-		}
-		var fitting = destination.Length / 4;
-		bytesConsumed = fitting * 3;
-		charsWritten = fitting * 4;
-		if (bytesConsumed > 0)
-		{
-			EncodeToString(source.Slice(0, bytesConsumed)).AsSpan().CopyTo(destination);
-		}
-		return OperationStatus.DestinationTooSmall;
+		var status = PlanEncode(source.Length, destination.Length, isFinalBlock, out bytesConsumed, out charsWritten);
+		Encode(source.Slice(0, bytesConsumed), destination);
+		return status;
 	}
 	/// <summary>Tries to encode the span of binary data into UTF-16 encoded text represented as base-64-url.</summary>
 	public static bool TryEncodeToChars(ReadOnlySpan<byte> source, Span<char> destination, out int charsWritten)
 	{
-		var encoded = EncodeToString(source);
-		if (encoded.Length > destination.Length)
+		var length = EncodedLength(source.Length);
+		if (length > destination.Length)
 		{
 			charsWritten = 0;
 			return false;
 		}
-		encoded.AsSpan().CopyTo(destination);
-		charsWritten = encoded.Length;
+		Encode(source, destination);
+		charsWritten = length;
 		return true;
 	}
 	/// <summary>Encodes the span of binary data into UTF-8 encoded text represented as base-64-url.</summary>
 	public static byte[] EncodeToUtf8(ReadOnlySpan<byte> source)
 	{
-		var chars = EncodeToString(source);
-		var result = new byte[chars.Length];
-		for (var i = 0; i < chars.Length; i++)
-		{
-			result[i] = (byte)chars[i];
-		}
+		var result = new byte[EncodedLength(source.Length)];
+		Encode(source, result);
 		return result;
 	}
 	/// <summary>Encodes the span of binary data into UTF-8 encoded text represented as base-64-url.</summary>
 	public static int EncodeToUtf8(ReadOnlySpan<byte> source, Span<byte> destination)
 	{
-		var encoded = EncodeToString(source);
-		if (encoded.Length > destination.Length)
+		var length = EncodedLength(source.Length);
+		if (length > destination.Length)
 		{
 			throw new ArgumentException("Destination is too small.", nameof(destination));
 		}
-		WriteStringToBytes(encoded, destination);
-		return encoded.Length;
+		Encode(source, destination);
+		return length;
 	}
 	/// <summary>Encodes the span of binary data into UTF-8 encoded text represented as base-64-url.</summary>
 	public static OperationStatus EncodeToUtf8(ReadOnlySpan<byte> source, Span<byte> destination, out int bytesConsumed, out int bytesWritten, bool isFinalBlock = true)
 	{
-		if (source.IsEmpty)
-		{
-			bytesWritten = 0;
-			bytesConsumed = 0;
-			return OperationStatus.Done;
-		}
-		var completeGroups = source.Length / 3;
-		var remainingBytes = source.Length % 3;
-		if (!isFinalBlock)
-		{
-			var groupsWeCanFit = Math.Min(completeGroups, destination.Length / 4);
-			bytesConsumed = groupsWeCanFit * 3;
-			bytesWritten = groupsWeCanFit * 4;
-			if (bytesConsumed > 0)
-			{
-				WriteStringToBytes(EncodeToString(source.Slice(0, bytesConsumed)), destination);
-			}
-			if (groupsWeCanFit < completeGroups)
-			{
-				return OperationStatus.DestinationTooSmall;
-			}
-			return remainingBytes > 0 ? OperationStatus.NeedMoreData : OperationStatus.Done;
-		}
-		var totalBytes = GetEncodedLength(source.Length);
-		if (totalBytes <= destination.Length)
-		{
-			WriteStringToBytes(EncodeToString(source), destination);
-			bytesWritten = totalBytes;
-			bytesConsumed = source.Length;
-			return OperationStatus.Done;
-		}
-		var fitting = destination.Length / 4;
-		bytesConsumed = fitting * 3;
-		bytesWritten = fitting * 4;
-		if (bytesConsumed > 0)
-		{
-			WriteStringToBytes(EncodeToString(source.Slice(0, bytesConsumed)), destination);
-		}
-		return OperationStatus.DestinationTooSmall;
+		var status = PlanEncode(source.Length, destination.Length, isFinalBlock, out bytesConsumed, out bytesWritten);
+		Encode(source.Slice(0, bytesConsumed), destination);
+		return status;
 	}
 	/// <summary>Tries to encode the span of binary data into UTF-8 encoded text represented as base-64-url.</summary>
 	public static bool TryEncodeToUtf8(ReadOnlySpan<byte> source, Span<byte> destination, out int bytesWritten)
 	{
-		var encoded = EncodeToString(source);
-		if (encoded.Length > destination.Length)
+		var length = EncodedLength(source.Length);
+		if (length > destination.Length)
 		{
 			bytesWritten = 0;
 			return false;
 		}
-		WriteStringToBytes(encoded, destination);
-		bytesWritten = encoded.Length;
+		Encode(source, destination);
+		bytesWritten = length;
 		return true;
 	}
 	/// <summary>Encodes the span of binary data (in-place) into UTF-8 encoded text represented as base-64-url.</summary>
@@ -197,16 +132,41 @@ static class Base64Url
 		{
 			throw new ArgumentOutOfRangeException(nameof(dataLength));
 		}
-		var encodedLength = GetEncodedLength(dataLength);
+		var encodedLength = EncodedLength(dataLength);
 		if (encodedLength > buffer.Length)
 		{
 			bytesWritten = 0;
 			return false;
 		}
-		var source = buffer.Slice(0, dataLength).ToArray();
-		var encoded = EncodeToString(source);
-		WriteStringToBytes(encoded, buffer);
-		bytesWritten = encoded.Length;
+		var map = encodeMap;
+		var groups = dataLength / 3;
+		var sourceIndex = groups * 3;
+		var destinationIndex = groups * 4;
+		var remaining = dataLength - sourceIndex;
+		if (remaining == 1)
+		{
+			var value = buffer[sourceIndex] << 16;
+			buffer[destinationIndex] = (byte) map[value >> 18];
+			buffer[destinationIndex + 1] = (byte) map[value >> 12 & 0x3F];
+		}
+		else if (remaining == 2)
+		{
+			var value = buffer[sourceIndex] << 16 | buffer[sourceIndex + 1] << 8;
+			buffer[destinationIndex] = (byte) map[value >> 18];
+			buffer[destinationIndex + 1] = (byte) map[value >> 12 & 0x3F];
+			buffer[destinationIndex + 2] = (byte) map[value >> 6 & 0x3F];
+		}
+		while (sourceIndex > 0)
+		{
+			sourceIndex -= 3;
+			destinationIndex -= 4;
+			var value = buffer[sourceIndex] << 16 | buffer[sourceIndex + 1] << 8 | buffer[sourceIndex + 2];
+			buffer[destinationIndex] = (byte) map[value >> 18];
+			buffer[destinationIndex + 1] = (byte) map[value >> 12 & 0x3F];
+			buffer[destinationIndex + 2] = (byte) map[value >> 6 & 0x3F];
+			buffer[destinationIndex + 3] = (byte) map[value & 0x3F];
+		}
+		bytesWritten = encodedLength;
 		return true;
 	}
 	/// <summary>Decodes the span of UTF-16 encoded text represented as base-64-url into binary data.</summary>
@@ -216,8 +176,16 @@ static class Base64Url
 		{
 			return Array.Empty<byte>();
 		}
-		Validate(source);
-		return DecodeCore(source);
+		var buffer = new byte[GetMaxDecodedLength(source.Length)];
+		if (Decode(source, buffer, true, out _, out var bytesWritten, true) != OperationStatus.Done)
+		{
+			throw new FormatException("The input is not a valid Base64Url string.");
+		}
+		if (bytesWritten == buffer.Length)
+		{
+			return buffer;
+		}
+		return buffer.AsSpan(0, bytesWritten).ToArray();
 	}
 	/// <summary>Decodes the span of UTF-16 encoded text represented as base-64-url into binary data.</summary>
 	public static int DecodeFromChars(ReadOnlySpan<char> source, Span<byte> destination)
@@ -233,91 +201,21 @@ static class Base64Url
 	/// <summary>Decodes the span of UTF-16 encoded text represented as base-64-url into binary data.</summary>
 	public static OperationStatus DecodeFromChars(ReadOnlySpan<char> source, Span<byte> destination, out int charsConsumed, out int bytesWritten, bool isFinalBlock = true)
 	{
-		if (source.IsEmpty)
-		{
-			bytesWritten = 0;
-			charsConsumed = 0;
-			return OperationStatus.Done;
-		}
-		for (var i = 0; i < source.Length; i++)
-		{
-			if (!IsValidBase64UrlChar(source[i]))
-			{
-				bytesWritten = 0;
-				charsConsumed = i;
-				return OperationStatus.InvalidData;
-			}
-		}
-		var completeGroups = source.Length / 4;
-		var remainingChars = source.Length % 4;
-		if (!isFinalBlock)
-		{
-			var maxOutputBytes = completeGroups * 3;
-			var groupsWeCanFit = Math.Min(completeGroups, maxOutputBytes <= destination.Length ? completeGroups : destination.Length / 3);
-			charsConsumed = groupsWeCanFit * 4;
-			if (charsConsumed > 0)
-			{
-				var decoded = DecodeCore(source.Slice(0, charsConsumed));
-				decoded.CopyTo(destination);
-				bytesWritten = decoded.Length;
-			}
-			else
-			{
-				bytesWritten = 0;
-			}
-			if (groupsWeCanFit < completeGroups)
-			{
-				return OperationStatus.DestinationTooSmall;
-			}
-			return remainingChars > 0 ? OperationStatus.NeedMoreData : OperationStatus.Done;
-		}
-		var totalBytes = GetMaxDecodedLength(source.Length);
-		if (totalBytes <= destination.Length)
-		{
-			if (source.Length % 4 == 1)
-			{
-				bytesWritten = 0;
-				charsConsumed = source.Length - 1;
-				return OperationStatus.InvalidData;
-			}
-			var decoded2 = DecodeCore(source);
-			decoded2.CopyTo(destination);
-			bytesWritten = decoded2.Length;
-			charsConsumed = source.Length;
-			return OperationStatus.Done;
-		}
-		var fitting = Math.Min(completeGroups, destination.Length / 3);
-		charsConsumed = fitting * 4;
-		if (charsConsumed > 0)
-		{
-			var decoded3 = DecodeCore(source.Slice(0, charsConsumed));
-			decoded3.CopyTo(destination);
-			bytesWritten = decoded3.Length;
-		}
-		else
-		{
-			bytesWritten = 0;
-		}
-		return OperationStatus.DestinationTooSmall;
+		return Decode(source, destination, true, out charsConsumed, out bytesWritten, isFinalBlock);
 	}
 	/// <summary>Tries to decode the span of UTF-16 encoded text represented as base-64-url into binary data.</summary>
 	public static bool TryDecodeFromChars(ReadOnlySpan<char> source, Span<byte> destination, out int bytesWritten)
 	{
-		if (source.IsEmpty)
+		var status = Decode(source, destination, true, out _, out bytesWritten, true);
+		if (status == OperationStatus.Done)
 		{
-			bytesWritten = 0;
 			return true;
 		}
-		Validate(source);
-		var decoded = DecodeCore(source);
-		if (decoded.Length > destination.Length)
+		if (status == OperationStatus.DestinationTooSmall)
 		{
-			bytesWritten = 0;
 			return false;
 		}
-		decoded.CopyTo(destination);
-		bytesWritten = decoded.Length;
-		return true;
+		throw new FormatException("The input is not a valid Base64Url string.");
 	}
 	/// <summary>Decodes the span of UTF-8 encoded text represented as base-64-url into binary data.</summary>
 	public static byte[] DecodeFromUtf8(ReadOnlySpan<byte> source)
@@ -344,7 +242,7 @@ static class Base64Url
 	public static OperationStatus DecodeFromUtf8(ReadOnlySpan<byte> source, Span<byte> destination, out int bytesConsumed, out int bytesWritten, bool isFinalBlock = true)
 	{
 		var chars = BytesToChars(source);
-		var status = DecodeFromChars(chars, destination, out bytesWritten, out var charsConsumed, isFinalBlock);
+		var status = DecodeFromChars(chars, destination, out var charsConsumed, out bytesWritten, isFinalBlock);
 		bytesConsumed = charsConsumed;
 		return status;
 	}
@@ -368,26 +266,12 @@ static class Base64Url
 	/// <summary>Validates that the specified span of UTF-16 text is valid base-64-url, and outputs the decoded length.</summary>
 	public static bool IsValid(ReadOnlySpan<char> base64UrlText, out int decodedLength)
 	{
-		if (base64UrlText.IsEmpty)
+		if (Decode(base64UrlText, default, false, out _, out decodedLength, true) == OperationStatus.Done)
 		{
-			decodedLength = 0;
 			return true;
 		}
-		if (base64UrlText.Length % 4 == 1)
-		{
-			decodedLength = 0;
-			return false;
-		}
-		for (var i = 0; i < base64UrlText.Length; i++)
-		{
-			if (!IsValidBase64UrlChar(base64UrlText[i]))
-			{
-				decodedLength = 0;
-				return false;
-			}
-		}
-		decodedLength = GetMaxDecodedLength(base64UrlText.Length);
-		return true;
+		decodedLength = 0;
+		return false;
 	}
 	/// <summary>Validates that the specified span of UTF-8 text is valid base-64-url.</summary>
 	public static bool IsValid(ReadOnlySpan<byte> utf8Base64UrlText) =>
@@ -395,89 +279,265 @@ static class Base64Url
 	/// <summary>Validates that the specified span of UTF-8 text is valid base-64-url, and outputs the decoded length.</summary>
 	public static bool IsValid(ReadOnlySpan<byte> utf8Base64UrlText, out int decodedLength)
 	{
-		if (utf8Base64UrlText.IsEmpty)
+		var chars = BytesToChars(utf8Base64UrlText);
+		return IsValid(chars, out decodedLength);
+	}
+	const string encodeMap = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+	static int EncodedLength(int bytesLength) =>
+		checked((int) (((long) bytesLength * 4 + 2) / 3));
+	static OperationStatus PlanEncode(int sourceLength, int destinationLength, bool isFinalBlock, out int bytesConsumed, out int written)
+	{
+		if (isFinalBlock)
 		{
-			decodedLength = 0;
-			return true;
-		}
-		if (utf8Base64UrlText.Length % 4 == 1)
-		{
-			decodedLength = 0;
-			return false;
-		}
-		for (var i = 0; i < utf8Base64UrlText.Length; i++)
-		{
-			if (!IsValidBase64UrlByte(utf8Base64UrlText[i]))
+			var total = EncodedLength(sourceLength);
+			if (total <= destinationLength)
 			{
-				decodedLength = 0;
-				return false;
+				bytesConsumed = sourceLength;
+				written = total;
+				return OperationStatus.Done;
 			}
 		}
-		decodedLength = GetMaxDecodedLength(utf8Base64UrlText.Length);
-		return true;
+		var completeGroups = sourceLength / 3;
+		var groups = Math.Min(completeGroups, destinationLength / 4);
+		bytesConsumed = groups * 3;
+		written = groups * 4;
+		if (isFinalBlock || groups < completeGroups)
+		{
+			return OperationStatus.DestinationTooSmall;
+		}
+		if (sourceLength % 3 > 0)
+		{
+			return OperationStatus.NeedMoreData;
+		}
+		return OperationStatus.Done;
 	}
-	static string ToBase64UrlString(string base64)
+	const int bulkThreshold = 192;
+	static void Encode(ReadOnlySpan<byte> source, Span<char> destination)
 	{
-		var len = base64.Length;
-		while (len > 0 && base64[len - 1] == '=')
+		if (source.Length >= bulkThreshold)
 		{
-			len--;
+			var bulk = source.Length / 3 * 3;
+			Convert.TryToBase64Chars(source.Slice(0, bulk), destination, out var written);
+			var encoded = destination.Slice(0, written);
+			encoded.Replace('+', '-');
+			encoded.Replace('/', '_');
+			source = source.Slice(bulk);
+			destination = destination.Slice(written);
 		}
-		var chars = new char[len];
-		for (var i = 0; i < len; i++)
-		{
-			chars[i] = base64[i] switch
-			{
-				'+' => '-',
-				'/' => '_',
-				_ => base64[i]
-			};
-		}
-		return new string(chars);
+		EncodeLoop(source, destination);
 	}
-	static byte[] DecodeCore(ReadOnlySpan<char> source)
+	static void EncodeLoop(ReadOnlySpan<byte> source, Span<char> destination)
 	{
-		var padded = source.Length + (4 - source.Length % 4) % 4;
-		var chars = new char[padded];
-		for (var i = 0; i < source.Length; i++)
+		var map = encodeMap;
+		var sourceIndex = 0;
+		var destinationIndex = 0;
+		var end = source.Length - 2;
+		while (sourceIndex < end)
 		{
-			chars[i] = source[i] switch
-			{
-				'-' => '+',
-				'_' => '/',
-				_ => source[i]
-			};
+			var value = source[sourceIndex] << 16 | source[sourceIndex + 1] << 8 | source[sourceIndex + 2];
+			destination[destinationIndex] = map[value >> 18];
+			destination[destinationIndex + 1] = map[value >> 12 & 0x3F];
+			destination[destinationIndex + 2] = map[value >> 6 & 0x3F];
+			destination[destinationIndex + 3] = map[value & 0x3F];
+			sourceIndex += 3;
+			destinationIndex += 4;
 		}
-		for (var i = source.Length; i < padded; i++)
+		var remaining = source.Length - sourceIndex;
+		if (remaining == 1)
 		{
-			chars[i] = '=';
+			var value = source[sourceIndex] << 16;
+			destination[destinationIndex] = map[value >> 18];
+			destination[destinationIndex + 1] = map[value >> 12 & 0x3F];
 		}
-		return Convert.FromBase64String(new string(chars));
+		else if (remaining == 2)
+		{
+			var value = source[sourceIndex] << 16 | source[sourceIndex + 1] << 8;
+			destination[destinationIndex] = map[value >> 18];
+			destination[destinationIndex + 1] = map[value >> 12 & 0x3F];
+			destination[destinationIndex + 2] = map[value >> 6 & 0x3F];
+		}
 	}
-	static void Validate(ReadOnlySpan<char> source)
+	static void Encode(ReadOnlySpan<byte> source, Span<byte> destination)
 	{
-		if (source.Length % 4 == 1)
+		if (source.Length >= bulkThreshold)
 		{
-			throw new FormatException("The input is not a valid Base64Url string.");
+			var bulk = source.Length / 3 * 3;
+			Base64.EncodeToUtf8(source.Slice(0, bulk), destination, out _, out var written);
+			var encoded = destination.Slice(0, written);
+			encoded.Replace((byte) '+', (byte) '-');
+			encoded.Replace((byte) '/', (byte) '_');
+			source = source.Slice(bulk);
+			destination = destination.Slice(written);
 		}
-		for (var i = 0; i < source.Length; i++)
+		EncodeLoop(source, destination);
+	}
+	static void EncodeLoop(ReadOnlySpan<byte> source, Span<byte> destination)
+	{
+		var map = encodeMap;
+		var sourceIndex = 0;
+		var destinationIndex = 0;
+		var end = source.Length - 2;
+		while (sourceIndex < end)
 		{
-			if (!IsValidBase64UrlChar(source[i]))
+			var value = source[sourceIndex] << 16 | source[sourceIndex + 1] << 8 | source[sourceIndex + 2];
+			destination[destinationIndex] = (byte) map[value >> 18];
+			destination[destinationIndex + 1] = (byte) map[value >> 12 & 0x3F];
+			destination[destinationIndex + 2] = (byte) map[value >> 6 & 0x3F];
+			destination[destinationIndex + 3] = (byte) map[value & 0x3F];
+			sourceIndex += 3;
+			destinationIndex += 4;
+		}
+		var remaining = source.Length - sourceIndex;
+		if (remaining == 1)
+		{
+			var value = source[sourceIndex] << 16;
+			destination[destinationIndex] = (byte) map[value >> 18];
+			destination[destinationIndex + 1] = (byte) map[value >> 12 & 0x3F];
+		}
+		else if (remaining == 2)
+		{
+			var value = source[sourceIndex] << 16 | source[sourceIndex + 1] << 8;
+			destination[destinationIndex] = (byte) map[value >> 18];
+			destination[destinationIndex + 1] = (byte) map[value >> 12 & 0x3F];
+			destination[destinationIndex + 2] = (byte) map[value >> 6 & 0x3F];
+		}
+	}
+	static OperationStatus Decode(ReadOnlySpan<char> source, Span<byte> destination, bool write, out int charsConsumed, out int bytesWritten, bool isFinalBlock)
+	{
+		charsConsumed = 0;
+		bytesWritten = 0;
+		Span<int> quantum = stackalloc int[4];
+		var count = 0;
+		var index = 0;
+		for (; index < source.Length; index++)
+		{
+			var c = source[index];
+			if (c is ' ' or '\t' or '\r' or '\n')
 			{
-				throw new FormatException("The input is not a valid Base64Url string.");
+				continue;
+			}
+			quantum[count] = DecodeValue(c);
+			count++;
+			if (count < 4)
+			{
+				continue;
+			}
+			if (quantum[0] < 0 || quantum[1] < 0 || quantum[2] < 0 || quantum[3] < 0)
+			{
+				if (isFinalBlock)
+				{
+					index++;
+					break;
+				}
+				return OperationStatus.InvalidData;
+			}
+			if (write)
+			{
+				if (destination.Length - bytesWritten < 3)
+				{
+					return OperationStatus.DestinationTooSmall;
+				}
+				destination[bytesWritten] = (byte) (quantum[0] << 2 | quantum[1] >> 4);
+				destination[bytesWritten + 1] = (byte) ((quantum[1] & 0xF) << 4 | quantum[2] >> 2);
+				destination[bytesWritten + 2] = (byte) ((quantum[2] & 0x3) << 6 | quantum[3]);
+			}
+			bytesWritten += 3;
+			charsConsumed = index + 1;
+			count = 0;
+		}
+		if (!isFinalBlock)
+		{
+			if (count > 0)
+			{
+				return OperationStatus.NeedMoreData;
+			}
+			charsConsumed = source.Length;
+			return OperationStatus.Done;
+		}
+		for (; index < source.Length; index++)
+		{
+			if (source[index] is not (' ' or '\t' or '\r' or '\n'))
+			{
+				return OperationStatus.InvalidData;
 			}
 		}
-	}
-	static bool IsValidBase64UrlChar(char c) =>
-		c is (>= 'A' and <= 'Z') or (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-' or '_';
-	static bool IsValidBase64UrlByte(byte b) =>
-		b is (>= (byte)'A' and <= (byte)'Z') or (>= (byte)'a' and <= (byte)'z') or (>= (byte)'0' and <= (byte)'9') or (byte)'-' or (byte)'_';
-	static void WriteStringToBytes(string source, Span<byte> destination)
-	{
-		for (var i = 0; i < source.Length; i++)
+		if (count == 0)
 		{
-			destination[i] = (byte)source[i];
+			charsConsumed = source.Length;
+			return OperationStatus.Done;
 		}
+		var dataChars = 0;
+		while (dataChars < count && quantum[dataChars] >= 0)
+		{
+			dataChars++;
+		}
+		if (dataChars < 2)
+		{
+			return OperationStatus.InvalidData;
+		}
+		for (var i = dataChars; i < count; i++)
+		{
+			if (quantum[i] != paddingValue)
+			{
+				return OperationStatus.InvalidData;
+			}
+		}
+		var remaining = dataChars - 1;
+		if (write && destination.Length - bytesWritten < remaining)
+		{
+			return OperationStatus.DestinationTooSmall;
+		}
+		if (dataChars == 2)
+		{
+			if ((quantum[1] & 0xF) != 0)
+			{
+				return OperationStatus.InvalidData;
+			}
+		}
+		else if ((quantum[2] & 0x3) != 0)
+		{
+			return OperationStatus.InvalidData;
+		}
+		if (write)
+		{
+			destination[bytesWritten] = (byte) (quantum[0] << 2 | quantum[1] >> 4);
+			if (dataChars == 3)
+			{
+				destination[bytesWritten + 1] = (byte) ((quantum[1] & 0xF) << 4 | quantum[2] >> 2);
+			}
+		}
+		bytesWritten += remaining;
+		charsConsumed = source.Length;
+		return OperationStatus.Done;
+	}
+	const int paddingValue = -2;
+	static int DecodeValue(char c)
+	{
+		if (c is >= 'A' and <= 'Z')
+		{
+			return c - 'A';
+		}
+		if (c is >= 'a' and <= 'z')
+		{
+			return c - 'a' + 26;
+		}
+		if (c is >= '0' and <= '9')
+		{
+			return c - '0' + 52;
+		}
+		if (c == '-')
+		{
+			return 62;
+		}
+		if (c == '_')
+		{
+			return 63;
+		}
+		if (c is '=' or '%')
+		{
+			return paddingValue;
+		}
+		return -1;
 	}
 	static char[] BytesToChars(ReadOnlySpan<byte> source)
 	{

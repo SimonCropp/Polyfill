@@ -19,7 +19,7 @@ static partial class Polyfill
 		/// Tries to parse a span of characters into a value.
 		/// </summary>
 		public static bool TryParse(ReadOnlySpan<char> s, IFormatProvider? provider, out byte result) =>
-			byte.TryParse(s.ToString(), NumberStyles.Integer, provider, out result);
+			byte.TryParse(s, NumberStyles.Integer, provider, out result);
 		/// <summary>
 		/// Tries to parse a span of UTF-8 characters into a value.
 		/// </summary>
@@ -36,5 +36,10 @@ static partial class Polyfill
 		public static bool TryParse(ReadOnlySpan<byte> utf8Text, out byte result) =>
 			byte.TryParse(Encoding.UTF8.GetString(utf8Text), NumberStyles.Integer, null, out result);
 #endif
+		/// <summary>
+		/// Computes the base-10 logarithm of a value.
+		/// </summary>
+		public static byte Log10(byte value) =>
+			(byte) Log10Core(value);
 	}
 }

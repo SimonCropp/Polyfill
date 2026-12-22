@@ -9,10 +9,9 @@
     <File Path="../.gitignore" />
     <File Path="../readme.md" />
     <File Path="../.editorconfig" />
-    <File Path="appveyor.yml" />
     <File Path="Directory.Build.props" />
     <File Path="Directory.Packages.props" />
-    <File Path="global.json" />
+    <File Path="../global.json" />
     <File Path="mdsnippets.json" />
     <File Path="Polyfill/Polyfill.nuspec" />
     <File Path="Polyfill/Polyfill.targets" />
@@ -26,10 +25,13 @@
   <Project Path="ConsumeClassicReferences/ConsumeClassicReferences.csproj" />
   <Project Path="ConsumeConsumeBclMemory/ConsumeConsumeBclMemory.csproj" />
   <Project Path="ConsumeCs14/ConsumeCs14.csproj" />
+  <Project Path="ConsumeCs15/ConsumeCs15.csproj" />
   <Project Path="ConsumeCsDefault/ConsumeCsDefault.csproj" />
   <Project Path="ConsumeCsLatest/ConsumeCsLatest.csproj" />
   <Project Path="ConsumeCsLatestMajor/ConsumeCsLatestMajor.csproj" />
+  <Project Path="ConsumeCsPreview/ConsumeCsPreview.csproj" />
   <Project Path="ConsumeEmbeddedLib/ConsumeEmbeddedLib.csproj" />
+  <Project Path="ConsumeInBoxRuntimeInfo/ConsumeInBoxRuntimeInfo.csproj" />
   <Project Path="ConsumeIncorrectVersions/ConsumeIncorrectVersions.csproj" />
   <Project Path="ConsumeIncorrectVersionsSuppress/ConsumeIncorrectVersionsSuppress.csproj" />
   <Project Path="ConsumeIndirect/ConsumeIndirect.csproj" />
@@ -43,6 +45,7 @@
   <Project Path="ConsumeOnlyValueTuple/ConsumeOnlyValueTuple.csproj" />
   <Project Path="ConsumeTrimmed\ConsumeTrimmed.csproj" />
   <Project Path="ConsumeUnsafe/ConsumeUnsafe.csproj" />
+  <Project Path="ConsumeWpf/ConsumeWpf.csproj" />
   <Project Path="EmbeddedTests/EmbeddedTests.csproj" />
   <Project Path="NoExtrasTests/NoExtrasTests.csproj" />
   <Project Path="NoRefsTests/NoRefsTests.csproj" />

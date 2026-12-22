@@ -2,8 +2,6 @@ namespace Polyfills;
 
 using System;
 using System.Text;
-using System.IO;
-using System.Runtime.CompilerServices;
 
 static partial class Polyfill
 {
@@ -44,27 +42,6 @@ static partial class Polyfill
             StringComparison.OrdinalIgnoreCase => StringComparer.OrdinalIgnoreCase,
             _ => throw new ArgumentOutOfRangeException(nameof(comparison), comparison, null)
         };
-
-    /// <summary>
-    /// Returns a value indicating whether a specified character occurs within this string, using the specified comparison rules.
-    /// </summary>
-    //Link: https://learn.microsoft.com/en-us/dotnet/api/system.string.contains?view=net-11.0#system-string-contains(system-char-system-stringcomparison)
-    public static bool Contains(this string target, char value, StringComparison comparisonType) =>
-        target.IndexOf(value, comparisonType) >= 0;
-
-    /// <summary>
-    /// Reports the zero-based index of the first occurrence of the specified Unicode character in this string. A parameter specifies the type of search to use for the specified character.
-    /// </summary>
-    //Link: https://learn.microsoft.com/en-us/dotnet/api/system.string.indexof?view=net-11.0#system-string-indexof(system-char-system-stringcomparison)
-    public static int IndexOf(this string target, char value, StringComparison comparisonType) =>
-        target.IndexOf(value.ToString(), comparisonType);
-
-    /// <summary>
-    /// Returns a value indicating whether a specified string occurs within this string, using the specified comparison rules.
-    /// </summary>
-    //Link: https://learn.microsoft.com/en-us/dotnet/api/system.string.contains?view=net-11.0#system-string-contains(system-string-system-stringcomparison)
-    public static bool Contains(this string target, string value, StringComparison comparisonType) =>
-        target.IndexOf(value, comparisonType) >= 0;
 
     /// <summary>
     /// Determines whether this string instance starts with the specified character.
@@ -133,6 +110,27 @@ static partial class Polyfill
     //Link: https://learn.microsoft.com/en-us/dotnet/api/system.string.contains?view=net-11.0#system-string-contains(system-char)
     public static bool Contains(this string target, char value) =>
         target.IndexOf(value) >= 0;
+
+    /// <summary>
+    /// Returns a value indicating whether a specified character occurs within this string, using the specified comparison rules.
+    /// </summary>
+    //Link: https://learn.microsoft.com/en-us/dotnet/api/system.string.contains?view=net-11.0#system-string-contains(system-char-system-stringcomparison)
+    public static bool Contains(this string target, char value, StringComparison comparisonType) =>
+        target.IndexOf(value, comparisonType) >= 0;
+
+    /// <summary>
+    /// Reports the zero-based index of the first occurrence of the specified Unicode character in this string. A parameter specifies the type of search to use for the specified character.
+    /// </summary>
+    //Link: https://learn.microsoft.com/en-us/dotnet/api/system.string.indexof?view=net-11.0#system-string-indexof(system-char-system-stringcomparison)
+    public static int IndexOf(this string target, char value, StringComparison comparisonType) =>
+        target.IndexOf(value.ToString(), comparisonType);
+
+    /// <summary>
+    /// Returns a value indicating whether a specified string occurs within this string, using the specified comparison rules.
+    /// </summary>
+    //Link: https://learn.microsoft.com/en-us/dotnet/api/system.string.contains?view=net-11.0#system-string-contains(system-string-system-stringcomparison)
+    public static bool Contains(this string target, string value, StringComparison comparisonType) =>
+        target.IndexOf(value, comparisonType) >= 0;
 #endif
 
 #if !NET11_0_OR_GREATER
@@ -202,24 +200,56 @@ static partial class Polyfill
     /// Replaces all newline sequences in the current string with <paramref name="replacementText"/>.
     /// </summary>
     //Link: https://learn.microsoft.com/en-us/dotnet/api/system.string.replacelineendings?view=net-11.0#system-string-replacelineendings(system-string)
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static string ReplaceLineEndings(this string target, string replacementText)
     {
+        var index = IndexOfNewlineChar(target, 0, out var stride);
+        if (index < 0)
+        {
+            // No line endings to replace; matches the BCL fast path.
+            return target;
+        }
+
         var builder = new StringBuilder(target.Length);
-        using var reader = new StringReader(target);
+        var position = 0;
         while (true)
         {
-            var line = reader.ReadLine();
-            if (line == null)
+            builder.Append(target, position, index - position);
+            builder.Append(replacementText);
+            position = index + stride;
+            index = IndexOfNewlineChar(target, position, out stride);
+            if (index < 0)
             {
                 break;
             }
-
-            builder.Append(line);
-            builder.Append(replacementText);
         }
 
-        return builder.ToString(0, builder.Length - replacementText.Length);
+        builder.Append(target, position, target.Length - position);
+        return builder.ToString();
+    }
+
+    // Mirrors the line-ending set recognised by string.ReplaceLineEndings:
+    // CR, LF, CRLF, FF (U+000C), NEL (U+0085), LS (U+2028) and PS (U+2029).
+    static int IndexOfNewlineChar(string text, int startIndex, out int stride)
+    {
+        stride = 0;
+        for (var index = startIndex; index < text.Length; index++)
+        {
+            switch (text[index])
+            {
+                case '\r':
+                    stride = index + 1 < text.Length && text[index + 1] == '\n' ? 2 : 1;
+                    return index;
+                case '\n':
+                case '\f':
+                case '\u0085':
+                case '\u2028':
+                case '\u2029':
+                    stride = 1;
+                    return index;
+            }
+        }
+
+        return -1;
     }
 
     /// <summary>
@@ -228,5 +258,179 @@ static partial class Polyfill
     //Link: https://learn.microsoft.com/en-us/dotnet/api/system.string.replacelineendings?view=net-11.0#system-string-replacelineendings
     public static string ReplaceLineEndings(this string target) =>
         ReplaceLineEndings(target, Environment.NewLine);
+#endif
+
+#if !NET11_0_OR_GREATER
+
+    /// <summary>
+    /// Returns a copy of this string converted to lowercase using ordinal casing rules.
+    /// </summary>
+    //Link: https://learn.microsoft.com/en-us/dotnet/api/system.string.tolowerordinal?view=net-11.0
+    //Note: Derived from invariant casing, so the mapping follows the Unicode version of the running framework rather than the one net11 is built against.
+    public static string ToLowerOrdinal(this string target)
+    {
+#if !NETFRAMEWORK
+        // ASCII has no chars that ordinal casing treats differently, and invariant casing of an ASCII string is
+        // vectorized. Any other string is cased a char at a time: off .NET Framework that is the quicker of the
+        // two for text that is mostly ASCII and Latin-1.
+        if (IsAsciiString(target))
+        {
+            return target.ToLowerInvariant();
+        }
+
+        return ToOrdinalCase(target, toUpper: false);
+#else
+        // Invariant casing does the bulk of the work in one call. It maps char for char, so only the chars it
+        // changed need the ordinal check, and only the ones failing it are put back.
+        var lower = target.ToLowerInvariant();
+        if (lower.Length != target.Length)
+        {
+            return ToOrdinalCase(target, toUpper: false);
+        }
+
+        char[]? chars = null;
+        for (var index = 0; index < target.Length; index++)
+        {
+            var current = target[index];
+            var lowered = lower[index];
+
+            // An unchanged char needs no check, and nor does an ASCII one, which always stays in its class.
+            if (lowered == current ||
+                current < '\u0080')
+            {
+                continue;
+            }
+
+            if (char.IsSurrogate(current))
+            {
+                // One half of a surrogate pair changed, so check the pair as the scalar it encodes. A low
+                // surrogate that follows a high surrogate is always the second half of a pair.
+                var start = -1;
+                if (char.IsLowSurrogate(current))
+                {
+                    if (index > 0 &&
+                        char.IsHighSurrogate(target[index - 1]))
+                    {
+                        start = index - 1;
+                    }
+                }
+                else if (index + 1 < target.Length &&
+                         char.IsLowSurrogate(target[index + 1]))
+                {
+                    start = index;
+                }
+
+                if (start < 0)
+                {
+                    // a surrogate on its own is not a scalar, and is left alone
+                    chars ??= lower.ToCharArray();
+                    chars[index] = current;
+                    continue;
+                }
+
+                var cased = ToOrdinalCaseSurrogatePair(target.Substring(start, 2), toUpper: false);
+                if (cased[0] != lower[start] ||
+                    cased[1] != lower[start + 1])
+                {
+                    chars ??= lower.ToCharArray();
+                    chars[start] = cased[0];
+                    chars[start + 1] = cased[1];
+                }
+
+                continue;
+            }
+
+            // Ordinal lower casing must never move a character out of its ordinal upper-casing class.
+            // See ToLowerOrdinalChar.
+            if (ToUpperOrdinalChar(lowered) != ToUpperOrdinalChar(current))
+            {
+                chars ??= lower.ToCharArray();
+                chars[index] = current;
+            }
+        }
+
+        if (chars == null)
+        {
+            return lower;
+        }
+
+        return new(chars);
+#endif
+    }
+
+    /// <summary>
+    /// Returns a copy of this string converted to uppercase using ordinal casing rules.
+    /// </summary>
+    //Link: https://learn.microsoft.com/en-us/dotnet/api/system.string.toupperordinal?view=net-11.0
+    //Note: Derived from invariant casing, so the mapping follows the Unicode version of the running framework rather than the one net11 is built against.
+    public static string ToUpperOrdinal(this string target)
+    {
+#if !NETFRAMEWORK
+        // See ToLowerOrdinal
+        if (IsAsciiString(target))
+        {
+            return target.ToUpperInvariant();
+        }
+
+        return ToOrdinalCase(target, toUpper: true);
+#else
+        // Invariant casing does the bulk of the work in one call, and maps char for char.
+        var upper = target.ToUpperInvariant();
+        if (upper.Length != target.Length)
+        {
+            return ToOrdinalCase(target, toUpper: true);
+        }
+
+        // ordinal casing leaves the long s uncased, where invariant casing maps it to S
+        const char longS = '\u017F';
+        var index = target.IndexOf(longS);
+        if (index < 0)
+        {
+            return upper;
+        }
+
+        var chars = upper.ToCharArray();
+        for (; index < chars.Length; index++)
+        {
+            if (target[index] == longS)
+            {
+                chars[index] = longS;
+            }
+        }
+
+        return new(chars);
+#endif
+    }
+
+#if !NETFRAMEWORK
+    static bool IsAsciiString(string value)
+    {
+#if NET8_0_OR_GREATER
+        return Ascii.IsValid(value);
+#else
+        foreach (var current in value)
+        {
+            if (current > '\u007F')
+            {
+                return false;
+            }
+        }
+
+        return true;
+#endif
+    }
+#endif
+
+    static string ToOrdinalCase(string target, bool toUpper)
+    {
+        if (target.Length == 0)
+        {
+            return target;
+        }
+
+        var chars = target.ToCharArray();
+        ToOrdinalCase(chars, toUpper);
+        return new(chars);
+    }
 #endif
 }

@@ -1,4 +1,4 @@
-#if !NET8_0_OR_GREATER
+#if !NET11_0_OR_GREATER
 
 namespace Polyfills;
 
@@ -11,6 +11,7 @@ static partial class Polyfill
 {
     extension(long)
     {
+#if !NET8_0_OR_GREATER
 #if !NET7_0_OR_GREATER
 
         /// <summary>
@@ -74,11 +75,43 @@ static partial class Polyfill
         /// </summary>
         //Link: https://learn.microsoft.com/en-us/dotnet/api/system.int64.tryparse?view=net-11.0#system-int64-tryparse(system-readonlyspan((system-char))-system-iformatprovider-system-int64@)
         public static bool TryParse(ReadOnlySpan<char> s, IFormatProvider? provider, out long result) =>
+#if NETCOREAPP2_1_OR_GREATER || NETSTANDARD2_1_OR_GREATER
+            long.TryParse(s, NumberStyles.Integer, provider, out result);
+#else
             long.TryParse(s.ToString(), NumberStyles.Integer, provider, out result);
-
 #endif
 
 #endif
+
+#endif
+#endif
+
+#if NET7_0_OR_GREATER && !NET9_0_OR_GREATER
+
+        /// <summary>
+        /// Produces the full product of two 64-bit numbers.
+        /// </summary>
+        //Link: https://learn.microsoft.com/en-us/dotnet/api/system.int64.bigmul?view=net-11.0
+        //Note: The identical Math.BigMul overload is not polyfilled, since C# emits both static extension members onto the same class and they would collide.
+        //Note: Only available on net7.0 and later, since Int128 does not exist below that.
+        public static Int128 BigMul(long left, long right) =>
+            (Int128) left * right;
+
+#endif
+
+        /// <summary>
+        /// Computes the base-10 logarithm of a value.
+        /// </summary>
+        //Link: https://learn.microsoft.com/en-us/dotnet/api/system.int64.log10?view=net-11.0
+        public static long Log10(long value)
+        {
+            if (value < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "value must be a non-negative number.");
+            }
+
+            return (long) Log10Core((ulong) value);
+        }
     }
 }
 #endif

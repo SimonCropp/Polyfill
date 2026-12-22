@@ -5,52 +5,154 @@ using System;
 static partial class Polyfill
 {
 	const long MicrosecondsToTicks = TimeSpan.TicksPerMillisecond / 1000;
+	const long MicrosecondsPerMillisecond = 1_000;
+	const long MicrosecondsPerSecond = 1_000_000;
+	const long MicrosecondsPerMinute = 60_000_000;
+	const long MicrosecondsPerHour = 3_600_000_000;
+	const long MicrosecondsPerDay = 86_400_000_000;
+	static TimeSpan TicksFromMicroseconds(decimal totalMicroseconds)
+	{
+		var ticks = totalMicroseconds * MicrosecondsToTicks;
+		if (ticks < long.MinValue || ticks > long.MaxValue)
+		{
+			throw new ArgumentOutOfRangeException(null, "TimeSpan overflowed because the duration is too long.");
+		}
+		return new((long)ticks);
+	}
+	const long MaxFastPathTicks = long.MaxValue / 8;
+	static bool IsWithin(long value, long bound) =>
+		value >= -bound && value <= bound;
+	static TimeSpan FromComponents(long days, long hours, long minutes, long seconds, long milliseconds, long microseconds)
+	{
+		if (IsWithin(days, MaxFastPathTicks / TimeSpan.TicksPerDay) &&
+			IsWithin(hours, MaxFastPathTicks / TimeSpan.TicksPerHour) &&
+			IsWithin(minutes, MaxFastPathTicks / TimeSpan.TicksPerMinute) &&
+			IsWithin(seconds, MaxFastPathTicks / TimeSpan.TicksPerSecond) &&
+			IsWithin(milliseconds, MaxFastPathTicks / TimeSpan.TicksPerMillisecond) &&
+			IsWithin(microseconds, MaxFastPathTicks / MicrosecondsToTicks))
+		{
+			return new(
+				days * TimeSpan.TicksPerDay +
+				hours * TimeSpan.TicksPerHour +
+				minutes * TimeSpan.TicksPerMinute +
+				seconds * TimeSpan.TicksPerSecond +
+				milliseconds * TimeSpan.TicksPerMillisecond +
+				microseconds * MicrosecondsToTicks);
+		}
+		decimal total = microseconds;
+		if (days != 0)
+		{
+			total += (decimal)days * MicrosecondsPerDay;
+		}
+		if (hours != 0)
+		{
+			total += (decimal)hours * MicrosecondsPerHour;
+		}
+		if (minutes != 0)
+		{
+			total += (decimal)minutes * MicrosecondsPerMinute;
+		}
+		if (seconds != 0)
+		{
+			total += (decimal)seconds * MicrosecondsPerSecond;
+		}
+		if (milliseconds != 0)
+		{
+			total += (decimal)milliseconds * MicrosecondsPerMillisecond;
+		}
+		return TicksFromMicroseconds(total);
+	}
 	extension(TimeSpan)
 	{
 		/// <summary>
+		/// The number of hours in 1 day.
+		/// </summary>
+		public static int HoursPerDay => 24;
+		/// <summary>
+		/// The number of microseconds in 1 day.
+		/// </summary>
+		public static long MicrosecondsPerDay => 86_400_000_000;
+		/// <summary>
+		/// The number of microseconds in 1 hour.
+		/// </summary>
+		public static long MicrosecondsPerHour => 3_600_000_000;
+		/// <summary>
+		/// The number of microseconds in 1 millisecond.
+		/// </summary>
+		public static long MicrosecondsPerMillisecond => 1_000;
+		/// <summary>
+		/// The number of microseconds in 1 minute.
+		/// </summary>
+		public static long MicrosecondsPerMinute => 60_000_000;
+		/// <summary>
+		/// The number of microseconds in 1 second.
+		/// </summary>
+		public static long MicrosecondsPerSecond => 1_000_000;
+		/// <summary>
+		/// The number of milliseconds in 1 day.
+		/// </summary>
+		public static long MillisecondsPerDay => 86_400_000;
+		/// <summary>
+		/// The number of milliseconds in 1 hour.
+		/// </summary>
+		public static long MillisecondsPerHour => 3_600_000;
+		/// <summary>
+		/// The number of milliseconds in 1 minute.
+		/// </summary>
+		public static long MillisecondsPerMinute => 60_000;
+		/// <summary>
+		/// The number of milliseconds in 1 second.
+		/// </summary>
+		public static long MillisecondsPerSecond => 1_000;
+		/// <summary>
+		/// The number of minutes in 1 day.
+		/// </summary>
+		public static long MinutesPerDay => 1_440;
+		/// <summary>
+		/// The number of minutes in 1 hour.
+		/// </summary>
+		public static long MinutesPerHour => 60;
+		/// <summary>
+		/// The number of seconds in 1 day.
+		/// </summary>
+		public static long SecondsPerDay => 86_400;
+		/// <summary>
+		/// The number of seconds in 1 hour.
+		/// </summary>
+		public static long SecondsPerHour => 3_600;
+		/// <summary>
+		/// The number of seconds in 1 minute.
+		/// </summary>
+		public static long SecondsPerMinute => 60;
+		/// <summary>
 		/// Initializes a new instance of the <see cref="TimeSpan"/> structure to a specified number of days, hours, minutes, seconds, milliseconds, and microseconds.
 		/// </summary>
-		public static TimeSpan FromDays(int days, int hours = 0, int minutes = 0, int seconds = 0, int milliseconds = 0, int microseconds = 0) =>
-			new((long)days * TimeSpan.TicksPerDay +
-				(long)hours * TimeSpan.TicksPerHour +
-				(long)minutes * TimeSpan.TicksPerMinute +
-				(long)seconds * TimeSpan.TicksPerSecond +
-				(long)milliseconds * TimeSpan.TicksPerMillisecond +
-				(long)microseconds * MicrosecondsToTicks);
+		public static TimeSpan FromDays(int days, int hours = 0, long minutes = 0, long seconds = 0, long milliseconds = 0, long microseconds = 0) =>
+			FromComponents(days, hours, minutes, seconds, milliseconds, microseconds);
 		/// <summary>
 		/// Initializes a new instance of the <see cref="TimeSpan"/> structure to a specified number of hours, minutes, seconds, milliseconds, and microseconds.
 		/// </summary>
-		public static TimeSpan FromHours(int hours, int minutes = 0, int seconds = 0, int milliseconds = 0, int microseconds = 0) =>
-			new((long)hours * TimeSpan.TicksPerHour +
-				(long)minutes * TimeSpan.TicksPerMinute +
-				(long)seconds * TimeSpan.TicksPerSecond +
-				(long)milliseconds * TimeSpan.TicksPerMillisecond +
-				(long)microseconds * MicrosecondsToTicks);
+		public static TimeSpan FromHours(int hours, long minutes = 0, long seconds = 0, long milliseconds = 0, long microseconds = 0) =>
+			FromComponents(0, hours, minutes, seconds, milliseconds, microseconds);
 		/// <summary>
 		/// Initializes a new instance of the <see cref="TimeSpan"/> structure to a specified number of minutes, seconds, milliseconds, and microseconds.
 		/// </summary>
-		public static TimeSpan FromMinutes(int minutes, int seconds = 0, int milliseconds = 0, int microseconds = 0) =>
-			new((long)minutes * TimeSpan.TicksPerMinute +
-				(long)seconds * TimeSpan.TicksPerSecond +
-				(long)milliseconds * TimeSpan.TicksPerMillisecond +
-				(long)microseconds * MicrosecondsToTicks);
+		public static TimeSpan FromMinutes(long minutes, long seconds = 0, long milliseconds = 0, long microseconds = 0) =>
+			FromComponents(0, 0, minutes, seconds, milliseconds, microseconds);
 		/// <summary>
 		/// Initializes a new instance of the <see cref="TimeSpan"/> structure to a specified number of seconds, milliseconds, and microseconds.
 		/// </summary>
 		public static TimeSpan FromSeconds(long seconds, long milliseconds = 0, long microseconds = 0) =>
-			new(seconds * TimeSpan.TicksPerSecond +
-				milliseconds * TimeSpan.TicksPerMillisecond +
-				microseconds * MicrosecondsToTicks);
+			FromComponents(0, 0, 0, seconds, milliseconds, microseconds);
 		/// <summary>
 		/// Initializes a new instance of the <see cref="TimeSpan"/> structure to a specified number of milliseconds and microseconds.
 		/// </summary>
 		public static TimeSpan FromMilliseconds(long milliseconds, long microseconds = 0) =>
-			new(milliseconds * TimeSpan.TicksPerMillisecond +
-				microseconds * MicrosecondsToTicks);
+			FromComponents(0, 0, 0, 0, milliseconds, microseconds);
 		/// <summary>
 		/// Initializes a new instance of the <see cref="TimeSpan"/> structure to a specified number of microseconds.
 		/// </summary>
 		public static TimeSpan FromMicroseconds(long microseconds) =>
-			new(microseconds * MicrosecondsToTicks);
+			FromComponents(0, 0, 0, 0, 0, microseconds);
 	}
 }

@@ -57,8 +57,10 @@ static partial class Polyfill
 		/// <summary>
 		/// Converts the span, which encodes binary data as hex characters, to an equivalent 8-bit unsigned integer array.
 		/// </summary>
-		public static byte[] FromHexString(ReadOnlySpan<char> chars) =>
-			Polyfill.FromHexString(chars.ToString());
+		public static byte[] FromHexString(ReadOnlySpan<char> chars)
+		{
+			return Polyfill.FromHexString(chars.ToString());
+		}
 		/// <summary>
 		/// Converts a span of 8-bit unsigned integers to its equivalent string representation that is encoded with uppercase hex characters.
 		/// </summary>
@@ -134,19 +136,19 @@ static partial class Polyfill
 			var j = 0;
 			while (i + 1 < source.Length)
 			{
-				var hi = GetHexVal(source[i]);
-				var lo = GetHexVal(source[i + 1]);
-				if (hi < 0 || lo < 0)
-				{
-					charsConsumed = i;
-					bytesWritten = j;
-					return OperationStatus.InvalidData;
-				}
 				if (j >= destination.Length)
 				{
 					charsConsumed = i;
 					bytesWritten = j;
 					return OperationStatus.DestinationTooSmall;
+				}
+				var hi = GetHexVal(source[i]);
+				var lo = GetHexVal(source[i + 1]);
+				if (hi < 0 || lo < 0)
+				{
+					charsConsumed = lo < 0 ? i + 1 : i;
+					bytesWritten = j;
+					return OperationStatus.InvalidData;
 				}
 				destination[j++] = (byte)((hi << 4) | lo);
 				i += 2;
@@ -193,19 +195,19 @@ static partial class Polyfill
 			var j = 0;
 			while (i + 1 < utf8Source.Length)
 			{
-				var hi = GetHexVal((char)utf8Source[i]);
-				var lo = GetHexVal((char)utf8Source[i + 1]);
-				if (hi < 0 || lo < 0)
-				{
-					bytesConsumed = i;
-					bytesWritten = j;
-					return OperationStatus.InvalidData;
-				}
 				if (j >= destination.Length)
 				{
 					bytesConsumed = i;
 					bytesWritten = j;
 					return OperationStatus.DestinationTooSmall;
+				}
+				var hi = GetHexVal((char)utf8Source[i]);
+				var lo = GetHexVal((char)utf8Source[i + 1]);
+				if (hi < 0 || lo < 0)
+				{
+					bytesConsumed = lo < 0 ? i + 1 : i;
+					bytesWritten = j;
+					return OperationStatus.InvalidData;
 				}
 				destination[j++] = (byte)((hi << 4) | lo);
 				i += 2;
@@ -334,7 +336,7 @@ static partial class Polyfill
 				chars[charIndex++] = hexAlphabet[b >> 4];
 				chars[charIndex++] = hexAlphabet[b & 0xF];
 			}
-			return new string(chars);
+			return new(chars);
 		}
 	}
 }

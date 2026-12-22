@@ -41,12 +41,14 @@ static partial class Polyfill
 		foreach (var outerElement in outer)
 		{
 			var key = outerKeySelector(outerElement);
-			var innerGroup = innerLookup[key];
 			var hasMatch = false;
-			foreach (var innerElement in innerGroup)
+			if (key is not null)
 			{
-				hasMatch = true;
-				yield return resultSelector(outerElement, innerElement);
+				foreach (var innerElement in innerLookup[key])
+				{
+					hasMatch = true;
+					yield return resultSelector(outerElement, innerElement);
+				}
 			}
 			if (!hasMatch)
 			{
@@ -54,4 +56,17 @@ static partial class Polyfill
 			}
 		}
 	}
+#if FeatureValueTuple
+	/// <summary>
+	/// Correlates the elements of two sequences based on matching keys,
+	/// including elements of the outer sequence that have no matching inner element.
+	/// </summary>
+	public static IEnumerable<(TOuter Outer, TInner? Inner)> LeftJoin<TOuter, TInner, TKey>(
+		this IEnumerable<TOuter> outer,
+		IEnumerable<TInner> inner,
+		Func<TOuter, TKey> outerKeySelector,
+		Func<TInner, TKey> innerKeySelector,
+		IEqualityComparer<TKey>? comparer = null) =>
+		outer.LeftJoin(inner, outerKeySelector, innerKeySelector, (outerElement, innerElement) => (outerElement, innerElement), comparer);
+#endif
 }

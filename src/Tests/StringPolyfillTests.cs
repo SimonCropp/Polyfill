@@ -7,6 +7,8 @@ public class StringPolyfillTest
     public async Task Join()
     {
         await Assert.That(string.Join('a', ["b", "c"])).IsEqualTo("bac");
+        // null element with a char separator binds to the ReadOnlySpan<string?> overload; null is treated as empty
+        await Assert.That(string.Join('a', ["b", null, "c"])).IsEqualTo("baac");
         await Assert.That(string.Join("a1", ["b", "c"])).IsEqualTo("ba1c");
         await Assert.That(string.Join("a1", ["b", null, "c"])).IsEqualTo("ba1a1c");
         await Assert.That(string.Join('a', new object[] {"b", "c"})).IsEqualTo("bac");
@@ -14,6 +16,40 @@ public class StringPolyfillTest
         // ReSharper disable once RedundantCast
         await Assert.That(string.Join('a', (IEnumerable<string>) new List<string> {"b", "c"})).IsEqualTo("bac");
     }
+
+#if FeatureMemory
+    [Test]
+    public async Task Join_CharSeparator_ExplicitSpan()
+    {
+        var objects = string.Join(',', new ReadOnlySpan<object?>(["x", "a", "b"]));
+        var strings = string.Join(',', new ReadOnlySpan<string?>(["x", "a", "b"]));
+
+        await Assert.That(objects).IsEqualTo("x,a,b");
+        await Assert.That(strings).IsEqualTo("x,a,b");
+    }
+#endif
+
+    [Test]
+    public async Task Join_Objects_FirstElementNull()
+    {
+        await Assert.That(string.Join(',', new object?[] {null, "a", "b"})).IsEqualTo(",a,b");
+        await Assert.That(string.Join(',', new object?[] {null, 1, null})).IsEqualTo(",1,");
+        await Assert.That(string.Join(',', new object?[] {null})).IsEqualTo("");
+        await Assert.That(string.Join(',', new object?[] {})).IsEqualTo("");
+    }
+
+#if FeatureMemory
+    [Test]
+    public async Task Join_ObjectSpan_FirstElementNull()
+    {
+        var charSeparator = string.Join(',', new ReadOnlySpan<object?>([null, "a", "b"]));
+        var stringSeparator = string.Join(", ", new ReadOnlySpan<object?>([null, "a", 1]));
+        var empty = string.Join(", ", new ReadOnlySpan<object?>([]));
+        await Assert.That(charSeparator).IsEqualTo(",a,b");
+        await Assert.That(stringSeparator).IsEqualTo(", a, 1");
+        await Assert.That(empty).IsEqualTo("");
+    }
+#endif
 
     [Test]
     public async Task Create() =>
