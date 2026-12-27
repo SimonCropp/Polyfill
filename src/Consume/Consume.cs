@@ -1492,6 +1492,10 @@ class Consume
         target.PatchAsync(new Uri("http://a"), new StringContent(""));
         target.PatchAsync("", new StringContent(""), CancellationToken.None);
         target.PatchAsync(new Uri("http://a"), new StringContent(""), CancellationToken.None);
+        target.QueryAsync("", new StringContent(""));
+        target.QueryAsync(new Uri("http://a"), new StringContent(""));
+        target.QueryAsync("", new StringContent(""), CancellationToken.None);
+        target.QueryAsync(new Uri("http://a"), new StringContent(""), CancellationToken.None);
         target.Send(new HttpRequestMessage());
         target.Send(new HttpRequestMessage(), HttpCompletionOption.ResponseContentRead);
         target.Send(new HttpRequestMessage(), CancellationToken.None);
@@ -1502,6 +1506,11 @@ class Consume
         target.GetByteArrayAsync(new Uri(""), CancellationToken.None);
         target.GetStringAsync("", CancellationToken.None);
         target.GetStringAsync(new Uri(""), CancellationToken.None);
+    }
+
+    void HttpMethod_Methods()
+    {
+        var query = HttpMethod.Query;
     }
 
     void HttpContent_Methods(ByteArrayContent target)

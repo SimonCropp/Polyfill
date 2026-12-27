@@ -3,6 +3,7 @@
 namespace Polyfills;
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Net.Http;
 using System.Threading;
@@ -249,6 +250,67 @@ static partial class Polyfill
         Uri requestUri,
         CancellationToken cancellationToken = default) =>
         target.GetStringAsync(requestUri.ToString(), cancellationToken);
+#endif
+
+#if !NET12_0_OR_GREATER
+    /// <summary>
+    /// Sends a QUERY request to a URI designated as a string as an asynchronous operation.
+    /// </summary>
+    //Link: https://github.com/dotnet/runtime/issues/113522
+    public static Task<HttpResponseMessage> QueryAsync(
+        this HttpClient target,
+        [StringSyntax(StringSyntaxAttribute.Uri)] string? requestUri,
+        HttpContent? content) =>
+        target.QueryAsync(requestUri, content, CancellationToken.None);
+
+    /// <summary>
+    /// Sends a QUERY request as an asynchronous operation.
+    /// </summary>
+    //Link: https://github.com/dotnet/runtime/issues/113522
+    public static Task<HttpResponseMessage> QueryAsync(
+        this HttpClient target,
+        Uri? requestUri,
+        HttpContent? content) =>
+        target.QueryAsync(requestUri, content, CancellationToken.None);
+
+    /// <summary>
+    /// Sends a QUERY request with a cancellation token to a URI represented as a string as an asynchronous operation.
+    /// </summary>
+    //Link: https://github.com/dotnet/runtime/issues/113522
+    public static Task<HttpResponseMessage> QueryAsync(
+        this HttpClient target,
+        [StringSyntax(StringSyntaxAttribute.Uri)] string? requestUri,
+        HttpContent? content,
+        CancellationToken cancellationToken) =>
+        SendQuery(target, new HttpRequestMessage(HttpMethod.Query, requestUri), content, cancellationToken);
+
+    /// <summary>
+    /// Sends a QUERY request with a cancellation token as an asynchronous operation.
+    /// </summary>
+    //Link: https://github.com/dotnet/runtime/issues/113522
+    public static Task<HttpResponseMessage> QueryAsync(
+        this HttpClient target,
+        Uri? requestUri,
+        HttpContent? content,
+        CancellationToken cancellationToken) =>
+        SendQuery(target, new HttpRequestMessage(HttpMethod.Query, requestUri), content, cancellationToken);
+
+    static Task<HttpResponseMessage> SendQuery(
+        HttpClient target,
+        HttpRequestMessage request,
+        HttpContent? content,
+        CancellationToken cancellationToken)
+    {
+        request.Content = content;
+        // SendAsync does not apply the client's version defaults to a request it is handed.
+#if NETCOREAPP3_0_OR_GREATER
+        request.Version = target.DefaultRequestVersion;
+#endif
+#if NET5_0_OR_GREATER
+        request.VersionPolicy = target.DefaultVersionPolicy;
+#endif
+        return target.SendAsync(request, cancellationToken);
+    }
 #endif
 }
 #endif
