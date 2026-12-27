@@ -3,6 +3,7 @@
 #if FeatureHttp
 namespace Polyfills;
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Net.Http;
 using System.Threading;
@@ -170,5 +171,51 @@ static partial class Polyfill
 		Uri requestUri,
 		CancellationToken cancellationToken = default) =>
 		target.GetStringAsync(requestUri.ToString(), cancellationToken);
+#if !NET12_0_OR_GREATER
+	/// <summary>
+	/// Sends a QUERY request to a URI designated as a string as an asynchronous operation.
+	/// </summary>
+	public static Task<HttpResponseMessage> QueryAsync(
+		this HttpClient target,
+		[StringSyntax(StringSyntaxAttribute.Uri)] string? requestUri,
+		HttpContent? content) =>
+		target.QueryAsync(requestUri, content, CancellationToken.None);
+	/// <summary>
+	/// Sends a QUERY request as an asynchronous operation.
+	/// </summary>
+	public static Task<HttpResponseMessage> QueryAsync(
+		this HttpClient target,
+		Uri? requestUri,
+		HttpContent? content) =>
+		target.QueryAsync(requestUri, content, CancellationToken.None);
+	/// <summary>
+	/// Sends a QUERY request with a cancellation token to a URI represented as a string as an asynchronous operation.
+	/// </summary>
+	public static Task<HttpResponseMessage> QueryAsync(
+		this HttpClient target,
+		[StringSyntax(StringSyntaxAttribute.Uri)] string? requestUri,
+		HttpContent? content,
+		CancellationToken cancellationToken) =>
+		SendQuery(target, new HttpRequestMessage(HttpMethod.Query, requestUri), content, cancellationToken);
+	/// <summary>
+	/// Sends a QUERY request with a cancellation token as an asynchronous operation.
+	/// </summary>
+	public static Task<HttpResponseMessage> QueryAsync(
+		this HttpClient target,
+		Uri? requestUri,
+		HttpContent? content,
+		CancellationToken cancellationToken) =>
+		SendQuery(target, new HttpRequestMessage(HttpMethod.Query, requestUri), content, cancellationToken);
+	static Task<HttpResponseMessage> SendQuery(
+		HttpClient target,
+		HttpRequestMessage request,
+		HttpContent? content,
+		CancellationToken cancellationToken)
+	{
+		request.Content = content;
+		request.Version = target.DefaultRequestVersion;
+		return target.SendAsync(request, cancellationToken);
+	}
+#endif
 }
 #endif

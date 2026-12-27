@@ -171,6 +171,154 @@ partial class PolyfillTests
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
     }
 
+    static HttpClient QueryClient(List<HttpRequestMessage> requests) =>
+        new(new ResponseHandler((request, _) =>
+        {
+            requests.Add(request);
+            return new(HttpStatusCode.OK);
+        }));
+
+    static async Task AssertQueryRequest(List<HttpRequestMessage> requests, HttpContent content)
+    {
+        await Assert.That(requests.Count).IsEqualTo(1);
+        var request = requests[0];
+        await Assert.That(request.Method).IsEqualTo(HttpMethod.Query);
+        await Assert.That(request.RequestUri).IsEqualTo(new Uri("https://example.com/path"));
+        await Assert.That(ReferenceEquals(request.Content, content)).IsTrue();
+    }
+
+    [Test]
+    public async Task HttpClientQueryAsync_String()
+    {
+        var requests = new List<HttpRequestMessage>();
+        using var httpClient = QueryClient(requests);
+        using var content = new StringContent("query data");
+
+        using var response = await httpClient.QueryAsync("https://example.com/path", content);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await AssertQueryRequest(requests, content);
+    }
+
+    [Test]
+    public async Task HttpClientQueryAsync_Uri()
+    {
+        var requests = new List<HttpRequestMessage>();
+        using var httpClient = QueryClient(requests);
+        using var content = new StringContent("query data");
+
+        using var response = await httpClient.QueryAsync(new Uri("https://example.com/path"), content);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await AssertQueryRequest(requests, content);
+    }
+
+    [Test]
+    public async Task HttpClientQueryAsync_String_WithCancellationToken()
+    {
+        var requests = new List<HttpRequestMessage>();
+        using var httpClient = QueryClient(requests);
+        using var content = new StringContent("query data");
+
+        using var response = await httpClient.QueryAsync("https://example.com/path", content, Cancel.None);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await AssertQueryRequest(requests, content);
+    }
+
+    [Test]
+    public async Task HttpClientQueryAsync_Uri_WithCancellationToken()
+    {
+        var requests = new List<HttpRequestMessage>();
+        using var httpClient = QueryClient(requests);
+        using var content = new StringContent("query data");
+
+        using var response = await httpClient.QueryAsync(new Uri("https://example.com/path"), content, Cancel.None);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await AssertQueryRequest(requests, content);
+    }
+
+    [Test]
+    public async Task HttpClientQueryAsync_RelativeToBaseAddress()
+    {
+        var requests = new List<HttpRequestMessage>();
+        using var httpClient = QueryClient(requests);
+        httpClient.BaseAddress = new("https://example.com");
+        using var content = new StringContent("query data");
+
+        using var response = await httpClient.QueryAsync("path", content);
+
+        await AssertQueryRequest(requests, content);
+    }
+
+    [Test]
+    public async Task HttpClientQueryAsync_NullUriAndContent()
+    {
+        var requests = new List<HttpRequestMessage>();
+        using var httpClient = QueryClient(requests);
+        httpClient.BaseAddress = new("https://example.com/");
+
+        using var fromString = await httpClient.QueryAsync((string?) null, null);
+        using var fromUri = await httpClient.QueryAsync((Uri?) null, null);
+
+        await Assert.That(requests.Count).IsEqualTo(2);
+        await Assert.That(requests[0].RequestUri).IsEqualTo(httpClient.BaseAddress);
+        await Assert.That(requests[1].RequestUri).IsEqualTo(httpClient.BaseAddress);
+    }
+
+    [Test]
+    public async Task HttpClientQueryAsync_NoAddress()
+    {
+        using var httpClient = QueryClient([]);
+
+        var exception = await CatchWithin(
+            Task.Run(() => httpClient.QueryAsync((string?) null, null)),
+            TimeSpan.FromSeconds(30));
+
+        await Assert.That(exception is InvalidOperationException).IsTrue();
+    }
+
+    [Test]
+    public async Task HttpClientQueryAsync_Cancelled()
+    {
+        using var httpClient = new HttpClient(new FakeHttpMessageHandler(), true);
+        using var content = new StringContent("query data");
+        var cancel = new Cancel(true);
+
+        var exception = await CatchWithin(
+            Task.Run(() => httpClient.QueryAsync("https://example.com", content, cancel)),
+            TimeSpan.FromSeconds(30));
+
+        await Assert.That(exception is OperationCanceledException).IsTrue();
+    }
+
+    // DefaultRequestVersion was added in netcoreapp3.0, and DefaultVersionPolicy in net5
+#if NETCOREAPP3_0_OR_GREATER
+    [Test]
+    public async Task HttpClientQueryAsync_AppliesClientVersionDefaults()
+    {
+        var requests = new List<HttpRequestMessage>();
+        using var httpClient = QueryClient(requests);
+        httpClient.DefaultRequestVersion = HttpVersion.Version20;
+#if NET5_0_OR_GREATER
+        httpClient.DefaultVersionPolicy = HttpVersionPolicy.RequestVersionExact;
+#endif
+
+        using var fromString = await httpClient.QueryAsync("https://example.com", null);
+        using var fromUri = await httpClient.QueryAsync(new Uri("https://example.com"), null);
+
+        await Assert.That(requests.Count).IsEqualTo(2);
+        foreach (var request in requests)
+        {
+            await Assert.That(request.Version).IsEqualTo(HttpVersion.Version20);
+#if NET5_0_OR_GREATER
+            await Assert.That(request.VersionPolicy).IsEqualTo(HttpVersionPolicy.RequestVersionExact);
+#endif
+        }
+    }
+#endif
+
     [Test]
     public async Task HttpClientGetStreamAsync_Positive()
     {
